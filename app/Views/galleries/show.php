@@ -14,7 +14,6 @@ $ogUrl = 'https://fgkirs.com.br/galeria/' . ($gallery['slug'] ?? $gallery['id'])
 
 require_once __DIR__ . '/../partials/public_header.php';
 
-$downloadBase = 'fgkirs-' . preg_replace('/[^a-z0-9-]+/', '-', strtolower((string) ($gallery['slug'] ?? $gallery['id'])));
 $shareUrl = urlencode($ogUrl);
 $shareTitle = urlencode($gallery['title']);
 ?>
@@ -48,8 +47,7 @@ $shareTitle = urlencode($gallery['title']);
                             alt="<?= htmlspecialchars($gallery['title']) ?>"
                             class="block w-full h-auto group-hover:opacity-90 transition"
                             loading="<?= $i < 8 ? 'eager' : 'lazy' ?>">
-                        <a href="/uploads/galleries/<?= htmlspecialchars($img['filename']) ?>"
-                            download="<?= htmlspecialchars($downloadBase . '-' . ($i + 1) . '.' . pathinfo($img['filename'], PATHINFO_EXTENSION)) ?>"
+                        <a href="/galeria/baixar/<?= (int) $img['id'] ?>"
                             onclick="event.stopPropagation()" title="Baixar imagem" aria-label="Baixar imagem"
                             class="absolute bottom-2 right-2 w-9 h-9 rounded-full bg-black/60 hover:bg-rs-red text-white flex items-center justify-center transition sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
@@ -136,7 +134,7 @@ $shareTitle = urlencode($gallery['title']);
 <!-- Lightbox -->
 <div id="lightbox" class="fixed inset-0 z-50 hidden bg-black/90 flex items-center justify-center"
     onclick="handleBackdrop(event)">
-    <a id="lbDownload" href="#" download title="Baixar imagem" aria-label="Baixar imagem"
+    <a id="lbDownload" href="#" title="Baixar imagem" aria-label="Baixar imagem"
         class="absolute top-4 right-16 text-white bg-black/50 hover:bg-rs-red rounded-full w-10 h-10 flex items-center justify-center transition">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
     </a>
@@ -158,15 +156,14 @@ $shareTitle = urlencode($gallery['title']);
 
 <script>
     const lbImages = <?= json_encode(array_values($allImgs)) ?>;
-    const lbDownloadBase = <?= json_encode($downloadBase) ?>;
+    const lbIds = <?= json_encode(array_map(fn($img) => (int) $img['id'], array_values($images))) ?>;
     let lbIndex = 0;
 
     function renderLightbox() {
         document.getElementById('lbImg').src = lbImages[lbIndex];
         document.getElementById('lbCounter').textContent = (lbIndex + 1) + ' / ' + lbImages.length;
         const dl = document.getElementById('lbDownload');
-        dl.href = lbImages[lbIndex];
-        dl.setAttribute('download', lbDownloadBase + '-' + (lbIndex + 1) + '.' + lbImages[lbIndex].split('.').pop());
+        dl.href = '/galeria/baixar/' + lbIds[lbIndex];
         const prevBtn = document.getElementById('lbPrev');
         const nextBtn = document.getElementById('lbNext');
         prevBtn.style.display = lbImages.length > 1 ? '' : 'none';

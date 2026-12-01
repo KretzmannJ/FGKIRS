@@ -119,6 +119,7 @@ $router->add('GET', '/eventos/load', 'HomeController@eventsLoadMore');
 $router->add('GET', '/evento/{slug}', 'HomeController@showEvent');
 
 $router->add('GET', '/galerias', 'HomeController@galleriesIndex');
+$router->add('GET', '/galeria/baixar/{id}', 'HomeController@downloadGalleryImage');
 $router->add('GET', '/galeria/{slug}', 'HomeController@showGallery');
 
 // =====================================================

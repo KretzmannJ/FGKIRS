@@ -199,6 +199,38 @@ class HomeController extends Controller
         $this->view('galleries/show', ['gallery' => $gallery, 'images' => $images, 'profile' => $profile]);
     }
 
+    /** Forces a download (Content-Disposition) so the browser never opens the image in a new tab. */
+    public function downloadGalleryImage(string $id): void
+    {
+        $row = \Core\Database::getInstance()->query(
+            "SELECT gi.filename, g.slug, g.id AS gallery_id
+               FROM gallery_images gi
+               JOIN galleries g ON g.id = gi.gallery_id
+              WHERE gi.id = :id AND g.status = 'published'",
+            ['id' => (int) $id]
+        )->fetch(\PDO::FETCH_ASSOC);
+
+        $base = realpath(__DIR__ . '/../../public/uploads/galleries');
+        $path = $row ? realpath($base . '/' . $row['filename']) : false;
+
+        if (!$path || !str_starts_with($path, $base . DIRECTORY_SEPARATOR) || !is_file($path)) {
+            http_response_code(404);
+            echo 'Imagem não encontrada.';
+            exit;
+        }
+
+        $ext  = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $mime = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'][$ext] ?? 'application/octet-stream';
+        $slug = preg_replace('/[^a-z0-9-]+/', '-', strtolower((string) ($row['slug'] ?: $row['gallery_id'])));
+
+        header('Content-Type: ' . $mime);
+        header('Content-Disposition: attachment; filename="fgkirs-' . $slug . '-' . (int) $id . '.' . $ext . '"');
+        header('Content-Length: ' . filesize($path));
+        header('X-Content-Type-Options: nosniff');
+        readfile($path);
+        exit;
+    }
+
     public function newsIndex(): void
     {
         $profile = FederationProfile::get();
