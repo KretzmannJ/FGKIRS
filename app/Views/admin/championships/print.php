@@ -383,7 +383,7 @@ $teamMemberNames = static function (array $team): string {
                     </p>
                 </div>
                 <div class="affiliations">
-                    <img src="/assets/images/logo-wukf.png" alt="WUKF" onerror="this.style.display='none'">
+                    <img src="/assets/images/logo-wgkf.png" alt="WGKF" onerror="this.style.display='none'">
                     <img src="/assets/images/logo-cbki.png" alt="CBKI" onerror="this.style.display='none'">
                 </div>
             </div>

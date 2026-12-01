@@ -13,9 +13,9 @@
                 </p>
                 <div class="rs-bar h-1 rounded-full mt-5 w-24 opacity-70"></div>
                 <div class="mt-5 flex items-center gap-4">
-                    <img src="/assets/images/logo-wukf.png" alt="WUKF – World Union of Karate-Do Federations"
+                    <img src="/assets/images/logo-wgkf.png" alt="WGKF – World General Karate Federation"
                         class="h-12 w-12 object-contain opacity-80 hover:opacity-100 transition"
-                        title="World Union of Karate-Do Federations">
+                        title="World General Karate Federation">
                     <img src="/assets/images/logo-cbki.png" alt="CBKI – Confederação Brasileira de Karatê Interestilos"
                         class="h-10 object-contain opacity-80 hover:opacity-100 transition"
                         title="Confederação Brasileira de Karatê Interestilos">

@@ -4,6 +4,9 @@ $images = $images ?? [];
 $pageTitle = $isEdit ? 'Editar Galeria' : 'Nova Galeria';
 require_once __DIR__ . '/../layout/header.php';
 
+$old = $_SESSION['old_input_gallery'] ?? [];
+unset($_SESSION['old_input_gallery']);
+
 $serverHeic = \Helpers\ImageProcessor::supportsHeic();
 $imageAccept = '.jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp,image/heic,image/heif';
 ?>
@@ -25,14 +28,14 @@ $imageAccept = '.jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/web
 
         <div class="mb-4">
             <label for="title" class="block text-sm font-medium text-gray-700 mb-2">Título do Evento *</label>
-            <input type="text" id="title" name="title" required value="<?= htmlspecialchars($gallery['title'] ?? '') ?>"
+            <input type="text" id="title" name="title" required value="<?= htmlspecialchars($old['title'] ?? $gallery['title'] ?? '') ?>"
                 class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-700 focus:border-transparent">
         </div>
 
         <div class="mb-4">
             <label for="event_date" class="block text-sm font-medium text-gray-700 mb-2">Data do Evento *</label>
             <input type="date" id="event_date" name="event_date" required
-                value="<?= $isEdit ? htmlspecialchars($gallery['event_date']) : date('Y-m-d') ?>"
+                value="<?= htmlspecialchars($old['event_date'] ?? ($isEdit ? $gallery['event_date'] : date('Y-m-d'))) ?>"
                 class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-700 focus:border-transparent">
         </div>
 
@@ -40,16 +43,16 @@ $imageAccept = '.jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/web
             <label for="description" class="block text-sm font-medium text-gray-700 mb-2">Descrição</label>
             <textarea id="description" name="description" rows="4"
                 placeholder="Descreva o evento, competição ou apresentação..."
-                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-700 focus:border-transparent"><?= htmlspecialchars($gallery['description'] ?? '') ?></textarea>
+                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-700 focus:border-transparent"><?= htmlspecialchars($old['description'] ?? $gallery['description'] ?? '') ?></textarea>
         </div>
 
         <div class="mb-6">
             <label for="status" class="block text-sm font-medium text-gray-700 mb-2">Status de Publicação</label>
             <select id="status" name="status"
                 class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-700 focus:border-transparent bg-white">
-                <option value="published" <?= ($gallery['status'] ?? 'published') === 'published' ? 'selected' : '' ?>>
+                <option value="published" <?= ($old['status'] ?? $gallery['status'] ?? 'published') === 'published' ? 'selected' : '' ?>>
                     Publicado</option>
-                <option value="draft" <?= ($gallery['status'] ?? '') === 'draft' ? 'selected' : '' ?>>Rascunho</option>
+                <option value="draft" <?= ($old['status'] ?? $gallery['status'] ?? '') === 'draft' ? 'selected' : '' ?>>Rascunho</option>
             </select>
         </div>
 

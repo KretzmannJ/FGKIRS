@@ -137,12 +137,12 @@ Todas as rotas estão em `public/index.php`. Padrão: `Controller@method`.
 Rotas com parâmetro usam `{id}` ou `{slug}`.
 
 ```
-Público:   /  /a-fgkirs  /dojos  /contato  /noticias  /eventos  /galerias
+Público:   /  /a-fgkirs  /quem-somos  /regras-de-arbitragem  /tabela-de-custas  /dojos  /contato  /noticias  /eventos  /galerias
 Auth:      /login  /logout  /recuperar-senha  /redefinir-senha
 Admin:     /fgkirs-admin  /fgkirs-admin/users  /fgkirs-admin/dojos
            /fgkirs-admin/styles  /fgkirs-admin/graduations  /fgkirs-admin/posts
            /fgkirs-admin/galleries  /fgkirs-admin/federation-profile
-           /fgkirs-admin/board  /fgkirs-admin/popup  /fgkirs-admin/rulesets  /fgkirs-admin/athletes
+           /fgkirs-admin/board  /fgkirs-admin/popup  /fgkirs-admin/fees  /fgkirs-admin/rulesets  /fgkirs-admin/athletes
 Eventos:   /fgkirs-admin/championships                        (lista; admin cria, sensei inscreve)
            /fgkirs-admin/championships/{id}/athletes          (aba Atletas: grade de inscrição)
            /fgkirs-admin/championships/{id}/teams             (aba Equipes)
@@ -208,6 +208,17 @@ A grade de inscrição (`championships/grid.php`) tem "+ Novo atleta" (convidado
 
 - **Fluxo do sensei:** digita o nome na busca (sem acento) para achar o atleta da lista do dojo; se não existe, a própria busca oferece "Cadastrar como atleta do dojo" ou "Cadastrar como convidado" já com o nome digitado.
 - **Convidado** (no modelo antigo se chamava "atleta avulso", `is_guest`): atleta de outro dojo ou clube que o sensei inscreve na hora. Fica no cadastro do dojo que o inscreveu (`athletes.is_guest = 1`, `athletes.guest_origin` obrigatório), aparece com o selo "Convidado" na lista, na ficha, na grade e na ficha impressa, e é reaproveitado em outros eventos. Migration `010_athlete_guest.php`, SQL em `database/manual/09_atleta_convidado.sql`; sem as colunas, a opção some (`Athlete::supportsGuests`) e nada quebra.
+
+### Tabela de Custas (migration 014, SQL em `database/manual/14_tabela_de_custas.sql`)
+
+- Página pública `/tabela-de-custas` (submenu "A FGKIRS") lê `fee_schedule_settings` (período, destaque de filiação, condições gerais), `fee_schedule_sections` (título, `show_total`, observações) e `fee_schedule_items` (descrição, `fgkirs_amount`, `cbki_amount`; `NULL` = não cobrado, exibe "—"). Coluna Total = soma calculada em `FeeSchedule::total`, nunca gravada.
+- Edição só do Presidente (`Auth::isAdmin()` no controller + CSRF) em `/fgkirs-admin/fees`: um formulário só, salvo por `FeeSchedule::save` numa transação (o que sumiu do POST é excluído; FK de seção é RESTRICT). Excluir item/seção pede confirmação de ação irreversível e só vale ao salvar.
+- Seed da migration vem do PDF 2026/2027, com `INSERT IGNORE` e ids fixos (rodar de novo não sobrescreve edições). Sem as tabelas, a página pública mostra aviso e o admin bloqueia o salvar.
+
+### Formulários admin (notícias e galerias)
+
+- Flash `success`/`error` é renderizado no layout (`admin/layout/header.php` → `flash.php`), então toda tela admin mostra a mensagem. Antes, notícias e galerias nunca exibiam o erro de validação e o formulário parecia "não salvar".
+- Erro de validação devolve o que foi digitado (`$_SESSION['old_input_post']` / `old_input_gallery`, consumido pelo form). O editor de conteúdo da notícia valida no cliente (não é campo nativo) e o servidor trata HTML vazio (`<p><br></p>`) como vazio.
 
 ### Segurança do módulo de eventos
 

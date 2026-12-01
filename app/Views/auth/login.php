@@ -68,7 +68,7 @@ if (Auth::check()) {
 
             <!-- Affiliate logos -->
             <div class="flex items-center justify-center gap-6 mt-10 opacity-60">
-                <img src="/assets/images/logo-wukf.png" alt="WUKF" class="h-12 w-12 object-contain">
+                <img src="/assets/images/logo-wgkf.png" alt="WGKF" class="h-12 w-12 object-contain">
                 <img src="/assets/images/logo-cbki.png" alt="CBKI" class="h-9 object-contain">
             </div>
         </div>

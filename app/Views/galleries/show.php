@@ -14,6 +14,7 @@ $ogUrl = 'https://fgkirs.com.br/galeria/' . ($gallery['slug'] ?? $gallery['id'])
 
 require_once __DIR__ . '/../partials/public_header.php';
 
+$downloadBase = 'fgkirs-' . preg_replace('/[^a-z0-9-]+/', '-', strtolower((string) ($gallery['slug'] ?? $gallery['id'])));
 $shareUrl = urlencode($ogUrl);
 $shareTitle = urlencode($gallery['title']);
 ?>
@@ -41,11 +42,18 @@ $shareTitle = urlencode($gallery['title']);
         <?php else: ?>
             <div class="columns-2 sm:columns-3 lg:columns-4 gap-2 mb-12">
                 <?php foreach ($images as $i => $img): ?>
-                    <div class="mb-2 break-inside-avoid overflow-hidden rounded-lg cursor-pointer bg-slate-100 hover:opacity-90 transition"
+                    <div class="group relative mb-2 break-inside-avoid overflow-hidden rounded-lg cursor-pointer bg-slate-100"
                         onclick="openLightbox(<?= $i ?>)">
                         <img src="/uploads/galleries/<?= htmlspecialchars($img['filename']) ?>"
-                            alt="<?= htmlspecialchars($gallery['title']) ?>" class="block w-full h-auto"
+                            alt="<?= htmlspecialchars($gallery['title']) ?>"
+                            class="block w-full h-auto group-hover:opacity-90 transition"
                             loading="<?= $i < 8 ? 'eager' : 'lazy' ?>">
+                        <a href="/uploads/galleries/<?= htmlspecialchars($img['filename']) ?>"
+                            download="<?= htmlspecialchars($downloadBase . '-' . ($i + 1) . '.' . pathinfo($img['filename'], PATHINFO_EXTENSION)) ?>"
+                            onclick="event.stopPropagation()" title="Baixar imagem" aria-label="Baixar imagem"
+                            class="absolute bottom-2 right-2 w-9 h-9 rounded-full bg-black/60 hover:bg-rs-red text-white flex items-center justify-center transition sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                        </a>
                     </div>
                 <?php endforeach; ?>
             </div>
@@ -128,15 +136,19 @@ $shareTitle = urlencode($gallery['title']);
 <!-- Lightbox -->
 <div id="lightbox" class="fixed inset-0 z-50 hidden bg-black/90 flex items-center justify-center"
     onclick="handleBackdrop(event)">
+    <a id="lbDownload" href="#" download title="Baixar imagem" aria-label="Baixar imagem"
+        class="absolute top-4 right-16 text-white bg-black/50 hover:bg-rs-red rounded-full w-10 h-10 flex items-center justify-center transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+    </a>
     <button onclick="closeLightbox()"
         class="absolute top-4 right-4 text-white bg-black/50 hover:bg-black/80 rounded-full w-10 h-10 flex items-center justify-center transition text-2xl leading-none">
         &times;
     </button>
-    <button onclick="moveLightbox(-1)"
+    <button id="lbPrev" onclick="moveLightbox(-1)"
         class="absolute left-4 top-1/2 -translate-y-1/2 text-white bg-black/50 hover:bg-black/80 rounded-full w-10 h-10 flex items-center justify-center transition text-xl">
         &#8592;
     </button>
-    <button onclick="moveLightbox(1)"
+    <button id="lbNext" onclick="moveLightbox(1)"
         class="absolute right-4 top-1/2 -translate-y-1/2 text-white bg-black/50 hover:bg-black/80 rounded-full w-10 h-10 flex items-center justify-center transition text-xl">
         &#8594;
     </button>
@@ -146,13 +158,17 @@ $shareTitle = urlencode($gallery['title']);
 
 <script>
     const lbImages = <?= json_encode(array_values($allImgs)) ?>;
+    const lbDownloadBase = <?= json_encode($downloadBase) ?>;
     let lbIndex = 0;
 
     function renderLightbox() {
         document.getElementById('lbImg').src = lbImages[lbIndex];
         document.getElementById('lbCounter').textContent = (lbIndex + 1) + ' / ' + lbImages.length;
-        const prevBtn = document.querySelector('#lightbox button:nth-child(2)');
-        const nextBtn = document.querySelector('#lightbox button:nth-child(3)');
+        const dl = document.getElementById('lbDownload');
+        dl.href = lbImages[lbIndex];
+        dl.setAttribute('download', lbDownloadBase + '-' + (lbIndex + 1) + '.' + lbImages[lbIndex].split('.').pop());
+        const prevBtn = document.getElementById('lbPrev');
+        const nextBtn = document.getElementById('lbNext');
         prevBtn.style.display = lbImages.length > 1 ? '' : 'none';
         nextBtn.style.display = lbImages.length > 1 ? '' : 'none';
     }

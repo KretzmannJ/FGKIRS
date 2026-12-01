@@ -4,7 +4,11 @@ $images ??= [];
 $pageTitle = $isEdit ? 'Editar Postagem' : 'Nova Postagem';
 require_once __DIR__ . '/../layout/header.php';
 
-$currentType = $post['type'] ?? 'news';
+// Values typed before a failed validation come back so nothing is lost
+$formData = array_merge($post ?? [], $_SESSION['old_input_post'] ?? []);
+unset($_SESSION['old_input_post']);
+
+$currentType = $formData['type'] ?? 'news';
 $serverHeic = \Helpers\ImageProcessor::supportsHeic();
 $imageAccept = '.jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/webp,image/heic,image/heif';
 ?>
@@ -20,7 +24,7 @@ $imageAccept = '.jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/web
 
         <div class="mb-4">
             <label for="title" class="block text-sm font-medium text-gray-700 mb-2">Título *</label>
-            <input type="text" id="title" name="title" required value="<?= htmlspecialchars($post['title'] ?? '') ?>"
+            <input type="text" id="title" name="title" required value="<?= htmlspecialchars($formData['title'] ?? '') ?>"
                 class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-700 focus:border-transparent">
         </div>
 
@@ -41,13 +45,13 @@ $imageAccept = '.jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/web
                 <label for="event_date" class="block text-sm font-medium text-gray-700 mb-2">Data e Hora do
                     Evento</label>
                 <input type="datetime-local" id="event_date" name="event_date"
-                    value="<?= $isEdit && !empty($post['event_date']) ? date('Y-m-d\TH:i', strtotime($post['event_date'])) : '' ?>"
+                    value="<?= !empty($formData['event_date']) ? date('Y-m-d\TH:i', strtotime($formData['event_date'])) : '' ?>"
                     class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-700 focus:border-transparent">
             </div>
             <div>
                 <label for="event_location" class="block text-sm font-medium text-gray-700 mb-2">Local do Evento</label>
                 <input type="text" id="event_location" name="event_location"
-                    value="<?= htmlspecialchars($post['event_location'] ?? '') ?>"
+                    value="<?= htmlspecialchars($formData['event_location'] ?? '') ?>"
                     placeholder="Ex: Ginásio Municipal de Porto Alegre"
                     class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-700 focus:border-transparent">
             </div>
@@ -62,7 +66,7 @@ $imageAccept = '.jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/web
                     AO VIVO
                 </span>
             </label>
-            <input type="url" id="video_url" name="video_url" value="<?= htmlspecialchars($post['video_url'] ?? '') ?>"
+            <input type="url" id="video_url" name="video_url" value="<?= htmlspecialchars($formData['video_url'] ?? '') ?>"
                 placeholder="https://www.youtube.com/watch?v=..."
                 class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-700 focus:border-transparent">
             <p class="text-xs text-gray-500 mt-1">Cole a URL completa do YouTube (youtube.com/watch?v=... ou
@@ -110,13 +114,14 @@ $imageAccept = '.jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/web
                     class="prose prose-sm max-w-none w-full px-4 py-2 min-h-[220px] focus:outline-none"></div>
             </div>
 
-            <textarea id="content" name="content" class="hidden"><?= htmlspecialchars($post['content'] ?? '') ?></textarea>
+            <p id="contentError" class="hidden text-sm text-red-700 mt-1" role="alert">Preencha o conteúdo da postagem.</p>
+            <textarea id="content" name="content" class="hidden"><?= htmlspecialchars($formData['content'] ?? '') ?></textarea>
         </div>
 
         <div class="mb-4">
             <label for="published_at" class="block text-sm font-medium text-gray-700 mb-2">Data de Publicação</label>
             <input type="datetime-local" id="published_at" name="published_at"
-                value="<?= !empty($post['published_at']) ? date('Y-m-d\TH:i', strtotime($post['published_at'])) : date('Y-m-d\TH:i') ?>"
+                value="<?= !empty($formData['published_at']) ? date('Y-m-d\TH:i', strtotime($formData['published_at'])) : date('Y-m-d\TH:i') ?>"
                 class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-700 focus:border-transparent">
         </div>
 
@@ -124,9 +129,9 @@ $imageAccept = '.jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/web
             <label for="status" class="block text-sm font-medium text-gray-700 mb-2">Status</label>
             <select id="status" name="status"
                 class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-700 focus:border-transparent bg-white">
-                <option value="published" <?= ($post['status'] ?? 'published') === 'published' ? 'selected' : '' ?>>
+                <option value="published" <?= ($formData['status'] ?? 'published') === 'published' ? 'selected' : '' ?>>
                     Publicado</option>
-                <option value="draft" <?= ($post['status'] ?? '') === 'draft' ? 'selected' : '' ?>>Rascunho</option>
+                <option value="draft" <?= ($formData['status'] ?? '') === 'draft' ? 'selected' : '' ?>>Rascunho</option>
             </select>
         </div>
 
@@ -291,8 +296,20 @@ $imageAccept = '.jpg,.jpeg,.png,.webp,.heic,.heif,image/jpeg,image/png,image/web
             }
         });
 
-        // Garante que o conteúdo esteja sincronizado antes do envio
-        editor.closest('form').addEventListener('submit', sync);
+        // Sincroniza e valida o conteúdo antes do envio (o editor não é um campo nativo, então o
+        // navegador não avisa sozinho que ele é obrigatório)
+        const errorEl = document.getElementById('contentError');
+        editor.closest('form').addEventListener('submit', e => {
+            sync();
+            const empty = editor.textContent.trim() === '' && !editor.querySelector('img');
+            errorEl.classList.toggle('hidden', !empty);
+            if (empty) {
+                e.preventDefault();
+                editor.focus();
+                editor.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        });
+        editor.addEventListener('input', () => errorEl.classList.add('hidden'));
     })();
 </script>
 

@@ -90,14 +90,17 @@ class PostController extends Controller
         $title = trim($_POST['title'] ?? '');
         $content = trim($_POST['content'] ?? '');
         $type = \in_array($_POST['type'] ?? '', ['news', 'event', 'video', 'live']) ? $_POST['type'] : 'news';
-        $eventDate = $_POST['event_date'] ?: null;
+        $eventDate = ($_POST['event_date'] ?? '') ?: null;
         $eventLocation = trim($_POST['event_location'] ?? '') ?: null;
         $videoUrl = trim($_POST['video_url'] ?? '') ?: null;
         $status = \in_array($_POST['status'] ?? '', ['draft', 'published']) ? $_POST['status'] : 'published';
         $publishedAt = !empty($_POST['published_at']) ? $_POST['published_at'] : date('Y-m-d H:i:s');
 
-        if (empty($title) || empty($content)) {
-            $_SESSION['error'] = 'Título e conteúdo são obrigatórios.';
+        if ($title === '' || $this->isBlankHtml($content)) {
+            $_SESSION['old_input_post'] = $_POST;
+            $_SESSION['error'] = $title === '' && $this->isBlankHtml($content)
+                ? 'Informe o título e o conteúdo da postagem.'
+                : ($title === '' ? 'Informe o título da postagem.' : 'Informe o conteúdo da postagem.');
             header('Location: /fgkirs-admin/posts/create');
             exit;
         }
@@ -242,14 +245,17 @@ class PostController extends Controller
         $title = trim($_POST['title'] ?? '');
         $content = trim($_POST['content'] ?? '');
         $type = \in_array($_POST['type'] ?? '', ['news', 'event', 'video', 'live']) ? $_POST['type'] : 'news';
-        $eventDate = $_POST['event_date'] ?: null;
+        $eventDate = ($_POST['event_date'] ?? '') ?: null;
         $eventLocation = trim($_POST['event_location'] ?? '') ?: null;
         $videoUrl = trim($_POST['video_url'] ?? '') ?: null;
         $status = \in_array($_POST['status'] ?? '', ['draft', 'published']) ? $_POST['status'] : 'published';
         $publishedAt = !empty($_POST['published_at']) ? $_POST['published_at'] : $post['published_at'];
 
-        if (empty($title) || empty($content)) {
-            $_SESSION['error'] = 'Título e conteúdo são obrigatórios.';
+        if ($title === '' || $this->isBlankHtml($content)) {
+            $_SESSION['old_input_post'] = $_POST;
+            $_SESSION['error'] = $title === '' && $this->isBlankHtml($content)
+                ? 'Informe o título e o conteúdo da postagem.'
+                : ($title === '' ? 'Informe o título da postagem.' : 'Informe o conteúdo da postagem.');
             header("Location: /fgkirs-admin/posts/edit/$id");
             exit;
         }
@@ -462,5 +468,11 @@ class PostController extends Controller
         $_SESSION['success'] = 'Post deletado com sucesso!';
         header('Location: /fgkirs-admin/posts');
         exit;
+    }
+
+    /** Editor output like "<p><br></p>" counts as empty. */
+    private function isBlankHtml(string $html): bool
+    {
+        return trim(strip_tags($html, '<img><iframe>')) === '' ;
     }
 }

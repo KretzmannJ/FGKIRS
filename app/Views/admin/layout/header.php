@@ -76,3 +76,4 @@
     <div class="flex min-h-screen pt-14 lg:pt-0">
         <?php require_once __DIR__ . '/sidebar.php'; ?>
         <main class="flex-1 p-5 lg:p-8 overflow-auto">
+            <?php require __DIR__ . '/flash.php'; ?>

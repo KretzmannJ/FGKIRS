@@ -65,13 +65,14 @@ class GalleryController extends Controller
 
         $title = trim($_POST['title'] ?? '');
         $description = trim($_POST['description'] ?? '');
-        $eventDate = $_POST['event_date'] ?: null;
+        $eventDate = ($_POST['event_date'] ?? '') ?: null;
         $status = \in_array($_POST['status'] ?? '', ['draft', 'published']) ? $_POST['status'] : 'published';
 
         if (empty($title) || empty($eventDate)) {
             if ($this->wantsJson()) {
                 $this->json(['error' => 'Título e data do evento são obrigatórios.']);
             }
+            $_SESSION['old_input_gallery'] = $_POST;
             $_SESSION['error'] = 'Título e data do evento são obrigatórios.';
             header('Location: /fgkirs-admin/galleries/create');
             exit;
@@ -133,10 +134,11 @@ class GalleryController extends Controller
 
         $title = trim($_POST['title'] ?? '');
         $description = trim($_POST['description'] ?? '');
-        $eventDate = $_POST['event_date'] ?: null;
+        $eventDate = ($_POST['event_date'] ?? '') ?: null;
         $status = \in_array($_POST['status'] ?? '', ['draft', 'published']) ? $_POST['status'] : 'published';
 
         if (empty($title) || empty($eventDate)) {
+            $_SESSION['old_input_gallery'] = $_POST;
             $_SESSION['error'] = 'Título e data do evento são obrigatórios.';
             header("Location: /fgkirs-admin/galleries/edit/$id");
             exit;

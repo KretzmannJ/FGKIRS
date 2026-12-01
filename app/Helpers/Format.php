@@ -19,6 +19,26 @@ class Format
         };
     }
 
+    /** 1400 -> "R$ 1.400,00"; null -> "—" */
+    public static function money(?float $value, string $empty = '—'): string
+    {
+        return $value !== null ? 'R$ ' . number_format($value, 2, ',', '.') : $empty;
+    }
+
+    /** "1.400,00" / "1400.5" / "" -> float|null (null = not charged) */
+    public static function parseMoney(?string $input): ?float
+    {
+        $v = trim((string) $input);
+        if ($v === '') {
+            return null;
+        }
+
+        $v = str_contains($v, ',') ? str_replace(['.', ','], ['', '.'], $v) : $v;
+        $v = preg_replace('/[^0-9.]/', '', $v);
+
+        return is_numeric($v) ? round((float) $v, 2) : null;
+    }
+
     public static function cpf(?string $value): string
     {
         $d = preg_replace('/\D/', '', (string) $value);

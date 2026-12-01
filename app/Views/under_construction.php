@@ -83,7 +83,7 @@
 
         <!-- Affiliate logos -->
         <div class="flex items-center justify-center gap-6 opacity-50 mt-4">
-            <img src="/assets/images/logo-wukf.png" alt="WUKF" class="h-10 w-10 object-contain">
+            <img src="/assets/images/logo-wgkf.png" alt="WGKF" class="h-10 w-10 object-contain">
             <img src="/assets/images/logo-cbki.png" alt="CBKI" class="h-8 object-contain">
         </div>
 

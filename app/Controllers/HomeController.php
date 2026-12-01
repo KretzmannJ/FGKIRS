@@ -62,6 +62,16 @@ class HomeController extends Controller
         ]);
     }
 
+    public function feeSchedule(): void
+    {
+        $this->view('fee_schedule', [
+            'profile'   => FederationProfile::get(),
+            'schedule'  => \Models\FeeSchedule::get(),
+            'pageTitle' => 'Tabela de Custas | FGKIRS',
+            'pageDesc'  => 'Tabela de custas da Federação Gaúcha de Karatê Interestilos: filiação, registros, competições, certificados e anuidades.',
+        ]);
+    }
+
     private function loadBoard(): array
     {
         try {

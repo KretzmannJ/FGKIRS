@@ -105,6 +105,7 @@ $router->add('GET', '/a-fgkirs', function () {
     exit;
 });
 $router->add('GET', '/regras-de-arbitragem', 'HomeController@arbitrationRules');
+$router->add('GET', '/tabela-de-custas', 'HomeController@feeSchedule');
 $router->add('GET', '/dojos', 'HomeController@dojos');
 $router->add('GET', '/contato', 'HomeController@contact');
 $router->add('POST', '/contato/enviar', 'HomeController@sendContact');
@@ -310,6 +311,13 @@ $router->add('POST', '/fgkirs-admin/federation-profile/update', 'Admin\Federatio
 $router->add('GET', '/fgkirs-admin/popup', 'Admin\PopupController@edit');
 $router->add('POST', '/fgkirs-admin/popup/update', 'Admin\PopupController@update');
 $router->add('GET', '/fgkirs-admin/popup/remove-image', 'Admin\PopupController@removeImage');
+
+// =====================================================
+// ADMIN - FEE SCHEDULE (president only)
+// =====================================================
+
+$router->add('GET', '/fgkirs-admin/fees', 'Admin\FeeScheduleController@edit');
+$router->add('POST', '/fgkirs-admin/fees/update', 'Admin\FeeScheduleController@update');
 
 // =====================================================
 // ADMIN - COMPETITION CATEGORIES
