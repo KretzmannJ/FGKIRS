@@ -72,4 +72,4 @@ INSERT IGNORE INTO schema_migrations (version) VALUES ('014_fee_schedule');
 
 -- ---------------------------------------------------------------- conferência
 SELECT (SELECT COUNT(*) FROM fee_schedule_settings) AS config, (SELECT COUNT(*) FROM fee_schedule_sections) AS secoes, (SELECT COUNT(*) FROM fee_schedule_items) AS itens;
--- Esperado: config=1, secoes=4, itens=18.
+-- Esperado: config=1, secoes=4, itens=19.
