@@ -49,8 +49,8 @@ $shareTitle = urlencode($gallery['title']);
                             loading="<?= $i < 8 ? 'eager' : 'lazy' ?>">
                         <a href="/galeria/baixar/<?= (int) $img['id'] ?>"
                             onclick="event.stopPropagation()" title="Baixar imagem" aria-label="Baixar imagem"
-                            class="absolute bottom-2 right-2 w-9 h-9 rounded-full bg-black/60 hover:bg-rs-red text-white flex items-center justify-center transition sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                            class="absolute bottom-1.5 right-1.5 sm:bottom-2 sm:right-2 w-6 h-6 sm:w-9 sm:h-9 rounded-full bg-black/60 hover:bg-rs-red text-white flex items-center justify-center transition sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100">
+                            <svg class="w-3.5 h-3.5 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
                         </a>
                     </div>
                 <?php endforeach; ?>
