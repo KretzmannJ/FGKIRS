@@ -392,6 +392,30 @@ class FinanceRepository
         )->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /** Active athletes of the dojos (guests belong to other clubs and do not pay the dojo's annual fee). */
+    public function annualCandidates(): array
+    {
+        return Database::getInstance()->query(
+            "SELECT a.id, a.full_name, a.dojo_id, d.name AS dojo_name, g.belt_name, g.belt_color, g.is_black_belt
+             FROM athletes a
+             JOIN dojos d ON d.id = a.dojo_id
+             JOIN graduations g ON g.id = a.graduation_id
+             WHERE a.status = 'active' AND a.is_guest = 0
+             ORDER BY d.name, a.full_name"
+        )->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /** @return array<int, true> source ids (athlete ids) already charged for a source type */
+    public function chargedSourceIds(string $sourceType): array
+    {
+        $ids = Database::getInstance()->query(
+            "SELECT source_id FROM dojo_charges WHERE source_type = :t",
+            ['t' => $sourceType]
+        )->fetchAll(PDO::FETCH_COLUMN);
+
+        return array_fill_keys(array_map('intval', $ids), true);
+    }
+
     public function dojoName(int $id): ?string
     {
         $name = Database::getInstance()->query("SELECT name FROM dojos WHERE id = :id", ['id' => $id])->fetchColumn();

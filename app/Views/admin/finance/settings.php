@@ -14,7 +14,8 @@ $keyTypes = ['cnpj' => 'CNPJ', 'cpf' => 'CPF', 'email' => 'E-mail', 'phone' => '
 $hints = [
     'certificate'            => 'Cobrado a cada certificado gerado.',
     'certificate_copy'       => 'Quando o atleta já tem certificado da mesma graduação. Sem item: usa o valor do certificado.',
-    'certificate_black_belt' => 'Certificado de atleta faixa preta. Sem item: usa o valor do certificado.',
+    'annual_black_belt'      => 'Cobrança anual por atleta faixa preta ativo (botão "Lançar anuidades" no Financeiro). Sugestão: Anuidade Faixa Preta.',
+    'annual_brown_belt'      => 'Cobrança anual por atleta faixa marrom ativo. Sugestão: Anuidade Faixa Marrom.',
 ];
 
 $keyValue = $settings['pix_key'] ?? '';

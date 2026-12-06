@@ -8,15 +8,17 @@ namespace Domain\Finance;
  */
 final class ChargeRules
 {
-    public const CERTIFICATE            = 'certificate';
-    public const CERTIFICATE_COPY       = 'certificate_copy';
-    public const CERTIFICATE_BLACK_BELT = 'certificate_black_belt';
+    public const CERTIFICATE      = 'certificate';
+    public const CERTIFICATE_COPY = 'certificate_copy';
+    public const ANNUAL_BLACK     = 'annual_black_belt';
+    public const ANNUAL_BROWN     = 'annual_brown_belt';
 
     /** code => [label, category, fallback code when unbound] */
     private const CODES = [
-        self::CERTIFICATE            => ['Certificado de graduação (exame)', ChargeCategory::CERTIFICATE, null],
-        self::CERTIFICATE_COPY       => ['2ª via de certificado (mesma graduação)', ChargeCategory::CERTIFICATE, self::CERTIFICATE],
-        self::CERTIFICATE_BLACK_BELT => ['Certificado de faixa preta (DAN)', ChargeCategory::CERTIFICATE, self::CERTIFICATE],
+        self::CERTIFICATE      => ['Certificado de graduação (exame)', ChargeCategory::CERTIFICATE, null],
+        self::CERTIFICATE_COPY => ['2ª via de certificado (mesma graduação)', ChargeCategory::CERTIFICATE, self::CERTIFICATE],
+        self::ANNUAL_BLACK     => ['Anuidade de faixa preta (afiliação)', ChargeCategory::ANNUAL_FEE, null],
+        self::ANNUAL_BROWN     => ['Anuidade de faixa marrom', ChargeCategory::ANNUAL_FEE, null],
     ];
 
     /** @return array<string, string> code => label */
@@ -45,16 +47,19 @@ final class ChargeRules
         return self::CODES[$code][2] ?? null;
     }
 
-    /**
-     * Code for a certificate being issued: a second copy of the same graduation wins over the
-     * black belt price, which wins over the plain one.
-     */
-    public static function certificateCode(bool $isCopy, bool $isBlackBelt): string
+    /** Code for a certificate being issued: a second copy of the same graduation has its own price. */
+    public static function certificateCode(bool $isCopy): string
     {
-        return match (true) {
-            $isCopy      => self::CERTIFICATE_COPY,
-            $isBlackBelt => self::CERTIFICATE_BLACK_BELT,
-            default      => self::CERTIFICATE,
+        return $isCopy ? self::CERTIFICATE_COPY : self::CERTIFICATE;
+    }
+
+    /** Annual fee code for a belt class (BeltClass::BLACK / BROWN), null when the belt pays none. */
+    public static function annualCode(?string $beltClass): ?string
+    {
+        return match ($beltClass) {
+            BeltClass::BLACK => self::ANNUAL_BLACK,
+            BeltClass::BROWN => self::ANNUAL_BROWN,
+            default          => null,
         };
     }
 

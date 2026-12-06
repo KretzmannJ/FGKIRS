@@ -2,6 +2,7 @@
 
 namespace Tests\Domain;
 
+use Domain\Finance\BeltClass;
 use Domain\Finance\ChargeCategory;
 use Domain\Finance\ChargeRules;
 use Domain\Finance\ChargeStatus;
@@ -67,9 +68,8 @@ final class FinanceTest extends TestCase
 
     public function testCertificateCodePrecedence(): void
     {
-        $this->assertSame(ChargeRules::CERTIFICATE, ChargeRules::certificateCode(false, false));
-        $this->assertSame(ChargeRules::CERTIFICATE_BLACK_BELT, ChargeRules::certificateCode(false, true));
-        $this->assertSame(ChargeRules::CERTIFICATE_COPY, ChargeRules::certificateCode(true, true));
+        $this->assertSame(ChargeRules::CERTIFICATE, ChargeRules::certificateCode(false));
+        $this->assertSame(ChargeRules::CERTIFICATE_COPY, ChargeRules::certificateCode(true));
     }
 
     public function testResolveFallsBackToThePlainCertificatePrice(): void
@@ -77,7 +77,7 @@ final class FinanceTest extends TestCase
         $plain = ['id' => 12, 'label' => 'Certificados KYU', 'fgkirs_amount' => '50.00', 'cbki_amount' => null];
         $bound = [ChargeRules::CERTIFICATE => $plain];
 
-        $resolved = ChargeRules::resolve(ChargeRules::CERTIFICATE_BLACK_BELT, $bound);
+        $resolved = ChargeRules::resolve(ChargeRules::CERTIFICATE_COPY, $bound);
 
         $this->assertSame(ChargeRules::CERTIFICATE, $resolved['code']);
         $this->assertSame(12, $resolved['item']['id']);
@@ -116,11 +116,49 @@ final class FinanceTest extends TestCase
         $this->assertSame(2500.0, ChargeRules::sum(array_fill(0, 50, '50.00')));
     }
 
-    public function testCertificateCodesBelongToTheCertificateTab(): void
+    public function testCodesBelongToTheirTabs(): void
     {
-        foreach (array_keys(ChargeRules::codes()) as $code) {
-            $this->assertSame(ChargeCategory::CERTIFICATE, ChargeRules::category($code));
+        $this->assertSame(ChargeCategory::CERTIFICATE, ChargeRules::category(ChargeRules::CERTIFICATE));
+        $this->assertSame(ChargeCategory::CERTIFICATE, ChargeRules::category(ChargeRules::CERTIFICATE_COPY));
+        $this->assertSame(ChargeCategory::ANNUAL_FEE, ChargeRules::category(ChargeRules::ANNUAL_BLACK));
+        $this->assertSame(ChargeCategory::ANNUAL_FEE, ChargeRules::category(ChargeRules::ANNUAL_BROWN));
+    }
+
+    public function testAnnualFeeDoesNotFallBackToTheCertificatePrice(): void
+    {
+        $bound = [ChargeRules::CERTIFICATE => ['id' => 12, 'fgkirs_amount' => '50.00', 'cbki_amount' => null]];
+
+        $this->assertNull(ChargeRules::resolve(ChargeRules::ANNUAL_BLACK, $bound));
+    }
+
+    public function testAnnualCodePerBeltClass(): void
+    {
+        $this->assertSame(ChargeRules::ANNUAL_BLACK, ChargeRules::annualCode(BeltClass::BLACK));
+        $this->assertSame(ChargeRules::ANNUAL_BROWN, ChargeRules::annualCode(BeltClass::BROWN));
+        $this->assertNull(ChargeRules::annualCode(null));
+    }
+
+    // ------------------------------------------------------------------ belt class
+
+    public function testBlackBeltIsDetectedByNameEvenWithoutTheFlag(): void
+    {
+        $this->assertSame(BeltClass::BLACK, BeltClass::of('Faixa preta', '#000000', false));
+        $this->assertSame(BeltClass::BLACK, BeltClass::of('2º DAN', '#000000'));
+        $this->assertSame(BeltClass::BLACK, BeltClass::of('qualquer', null, true));
+    }
+
+    public function testBrownBeltIsDetectedByColorOrName(): void
+    {
+        $this->assertSame(BeltClass::BROWN, BeltClass::of('1º kyu', '#804a00'));
+        $this->assertSame(BeltClass::BROWN, BeltClass::of('Faixa marrom', null));
+    }
+
+    public function testColoredBeltsPayNoAnnualFee(): void
+    {
+        foreach (['#ff7b00', '#ff0f0f', '#fbff00', '#24a800', '#0084ff', '#a100a9', '#ffffff'] as $color) {
+            $this->assertNull(BeltClass::of('5º kyu', $color), $color);
         }
+        $this->assertNull(BeltClass::of('5º kyu', null));
     }
 
     // ------------------------------------------------------------------ statuses
@@ -153,9 +191,9 @@ final class FinanceTest extends TestCase
 
     public function testOnlyEnabledCategoriesShowUntilTheyHaveCharges(): void
     {
-        $this->assertSame([ChargeCategory::CERTIFICATE], array_keys(ChargeCategory::tabs()));
+        $this->assertSame([ChargeCategory::CERTIFICATE, ChargeCategory::ANNUAL_FEE], array_keys(ChargeCategory::tabs()));
         $this->assertSame(
-            [ChargeCategory::CERTIFICATE, ChargeCategory::CHAMPIONSHIP],
+            [ChargeCategory::CERTIFICATE, ChargeCategory::CHAMPIONSHIP, ChargeCategory::ANNUAL_FEE],
             array_keys(ChargeCategory::tabs([ChargeCategory::CHAMPIONSHIP]))
         );
     }

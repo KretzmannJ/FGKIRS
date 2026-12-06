@@ -19,7 +19,7 @@ final class ChargeCategory
     private const ALL = [
         self::CERTIFICATE  => ['label' => 'Exames e certificados', 'enabled' => true],
         self::CHAMPIONSHIP => ['label' => 'Inscrições em eventos', 'enabled' => false],
-        self::ANNUAL_FEE   => ['label' => 'Anuidades e alvará', 'enabled' => false],
+        self::ANNUAL_FEE   => ['label' => 'Anuidades', 'enabled' => true],
         self::AFFILIATION  => ['label' => 'Filiação e registro', 'enabled' => false],
         self::OTHER        => ['label' => 'Outros', 'enabled' => false],
     ];

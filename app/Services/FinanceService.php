@@ -3,6 +3,7 @@
 namespace Services;
 
 use Core\Database;
+use Domain\Finance\BeltClass;
 use Domain\Finance\ChargeRules;
 use Domain\Finance\ChargeStatus;
 use Domain\Finance\PaymentStatus;
@@ -261,6 +262,154 @@ class FinanceService
         }
 
         error_log(sprintf('Charge %d cancelled by user %d (reason: %d chars)', $chargeId, $adminId, mb_strlen($reason)));
+    }
+
+    // ------------------------------------------------------------------ annual fees
+
+    /**
+     * Who would be charged the annual fee of a year, per dojo, without writing anything.
+     *
+     * @return array{year: int, quotes: array<string, array|null>, dojos: array, new_count: int, new_total: float, already_count: int, skipped_no_price: int}
+     * @throws \DomainException
+     */
+    public function previewAnnualFees(int $year): array
+    {
+        $this->assertAvailable();
+        $this->assertYear($year);
+
+        $quotes  = $this->annualQuotes();
+        $charged = $this->finance->chargedSourceIds($this->annualSourceType($year));
+        $dojos   = [];
+        $skipped = 0;
+        $newCount = 0;
+        $newCents = 0;
+        $already  = 0;
+
+        foreach ($this->finance->annualCandidates() as $athlete) {
+            $class = BeltClass::of($athlete['belt_name'], $athlete['belt_color'], !empty($athlete['is_black_belt']));
+            $code  = ChargeRules::annualCode($class);
+            if ($code === null) {
+                continue;
+            }
+
+            $id = (int) $athlete['dojo_id'];
+            $dojos[$id] ??= ['dojo_id' => $id, 'dojo_name' => $athlete['dojo_name'], 'black' => 0, 'brown' => 0, 'already' => 0, 'new_total' => 0.0, 'athletes' => []];
+
+            if (isset($charged[(int) $athlete['id']])) {
+                $dojos[$id]['already']++;
+                $already++;
+                continue;
+            }
+            if ($quotes[$code] === null) {
+                $skipped++;
+                continue;
+            }
+
+            $dojos[$id][$class]++;
+            $dojos[$id]['athletes'][] = ['name' => $athlete['full_name'], 'class' => $class, 'amount' => $quotes[$code]['total']];
+            $cents = (int) round($quotes[$code]['total'] * 100);
+            $dojos[$id]['new_total'] = ($dojos[$id]['new_total'] * 100 + $cents) / 100;
+            $newCents += $cents;
+            $newCount++;
+        }
+
+        return [
+            'year'             => $year,
+            'quotes'           => $quotes,
+            'dojos'            => array_values(array_filter($dojos, fn ($d) => $d['black'] + $d['brown'] + $d['already'] > 0)),
+            'new_count'        => $newCount,
+            'new_total'        => $newCents / 100,
+            'already_count'    => $already,
+            'skipped_no_price' => $skipped,
+        ];
+    }
+
+    /**
+     * Creates the year's annual fee charges (one per active black/brown belt athlete, once per year:
+     * UNIQUE(source_type, source_id) makes a second launch a no-op for those already charged).
+     *
+     * @return int number of charges created
+     * @throws \DomainException
+     */
+    public function launchAnnualFees(int $year, int $adminId): int
+    {
+        $this->assertAvailable();
+        $this->assertYear($year);
+
+        $quotes = $this->annualQuotes();
+        if ($quotes[ChargeRules::ANNUAL_BLACK] === null && $quotes[ChargeRules::ANNUAL_BROWN] === null) {
+            throw new \DomainException('Ligue as anuidades aos itens da Tabela de Custas em Configurações do Financeiro antes de lançar.');
+        }
+
+        $sourceType = $this->annualSourceType($year);
+        $pdo        = Database::getInstance()->getConnection();
+        $pdo->beginTransaction();
+
+        try {
+            $charged = $this->finance->chargedSourceIds($sourceType);
+            $created = 0;
+
+            foreach ($this->finance->annualCandidates() as $athlete) {
+                $class = BeltClass::of($athlete['belt_name'], $athlete['belt_color'], !empty($athlete['is_black_belt']));
+                $code  = ChargeRules::annualCode($class);
+
+                if ($code === null || $quotes[$code] === null || isset($charged[(int) $athlete['id']])) {
+                    continue;
+                }
+
+                $this->recordCharge(
+                    (int) $athlete['dojo_id'],
+                    $quotes[$code],
+                    sprintf('Anuidade %d – %s – %s', $year, $class === BeltClass::BLACK ? 'Faixa preta' : 'Faixa marrom', $athlete['full_name']),
+                    $sourceType,
+                    (int) $athlete['id'],
+                    (int) $athlete['id'],
+                    $adminId
+                );
+                $created++;
+            }
+
+            $pdo->commit();
+        } catch (\PDOException $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            if ($e->getCode() === '23000') {
+                throw new \DomainException('As anuidades de ' . $year . ' já estavam sendo lançadas. Recarregue a página e confira.');
+            }
+            throw $e;
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        error_log(sprintf('Annual fees %d launched by user %d: %d charges', $year, $adminId, $created));
+
+        return $created;
+    }
+
+    /** @return array<string, array|null> code => quote */
+    private function annualQuotes(): array
+    {
+        return [
+            ChargeRules::ANNUAL_BLACK => $this->quote(ChargeRules::ANNUAL_BLACK),
+            ChargeRules::ANNUAL_BROWN => $this->quote(ChargeRules::ANNUAL_BROWN),
+        ];
+    }
+
+    private function annualSourceType(int $year): string
+    {
+        return 'annual_fee_' . $year;
+    }
+
+    private function assertYear(int $year): void
+    {
+        $current = (int) date('Y');
+        if ($year < $current - 1 || $year > $current + 1) {
+            throw new \DomainException('Escolha um ano entre ' . ($current - 1) . ' e ' . ($current + 1) . '.');
+        }
     }
 
     // ------------------------------------------------------------------ Pix

@@ -10,6 +10,7 @@ use Domain\Finance\PaymentStatus;
 use Helpers\Auth;
 use Helpers\Csrf;
 use Helpers\DojoScope;
+use Helpers\Format;
 use Helpers\PaymentReceipt;
 use Repositories\FinanceRepository;
 use Services\FinanceService;
@@ -162,6 +163,51 @@ class FinanceController extends Controller
         }
 
         $this->flashBack('success', 'Cobrança cancelada.', $back);
+    }
+
+    /** President: preview of who would be charged the annual fee of a year. */
+    public function annual(): void
+    {
+        $this->guardAdmin();
+
+        if (!$this->service->available()) {
+            $this->view('admin/finance/unavailable', ['pageTitle' => 'Financeiro']);
+            return;
+        }
+
+        $year = (int) ($_GET['year'] ?? date('Y'));
+
+        try {
+            $preview = $this->service->previewAnnualFees($year);
+        } catch (\DomainException $e) {
+            $this->flashBack('error', $e->getMessage(), '/fgkirs-admin/finance');
+        }
+
+        $this->view('admin/finance/annual', ['preview' => $preview, 'pageTitle' => 'Lançar anuidades ' . $year]);
+    }
+
+    public function launchAnnual(): void
+    {
+        $this->guardAdmin();
+        $year = (int) ($_POST['year'] ?? 0);
+        $back = '/fgkirs-admin/finance/annual?year=' . $year;
+
+        if (!$this->csrfOk()) {
+            $this->flashBack('error', 'Sessão expirada. Recarregue a página e tente novamente.', $back);
+        }
+
+        try {
+            $created = $this->service->launchAnnualFees($year, (int) Auth::id());
+        } catch (\DomainException $e) {
+            $this->flashBack('error', $e->getMessage(), $back);
+        } catch (\Throwable $e) {
+            error_log('FinanceController::launchAnnual error: ' . $e->getMessage());
+            $this->flashBack('error', 'Não foi possível lançar as anuidades. Tente novamente.', $back);
+        }
+
+        $this->flashBack('success', $created === 0
+            ? 'Nenhuma anuidade nova: todas já estavam lançadas para ' . $year . '.'
+            : Format::plural($created, 'anuidade lançada', 'anuidades lançadas') . ' para ' . $year . ' nos Financeiros dos dojos.', $back);
     }
 
     public function settings(): void

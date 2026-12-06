@@ -167,7 +167,7 @@ class CertificateService
         }
     }
 
-    /** Price for this athlete now: second copy of the same graduation, black belt or plain. */
+    /** Price for this athlete now: second copy of the same graduation or the plain certificate. */
     private function quote(array $ctx): ?array
     {
         if (!$this->finance->available()) {
@@ -176,7 +176,7 @@ class CertificateService
 
         $isCopy = $this->certificates->countForGraduation((int) $ctx['id'], (int) $ctx['graduation_id']) > 0;
 
-        return $this->finance->quote(ChargeRules::certificateCode($isCopy, !empty($ctx['is_black_belt'])));
+        return $this->finance->quote(ChargeRules::certificateCode($isCopy));
     }
 
     private function today(): \DateTimeImmutable

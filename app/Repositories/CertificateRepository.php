@@ -78,7 +78,7 @@ class CertificateRepository
     {
         $row = Database::getInstance()->query(
             "SELECT a.id, a.full_name, a.gender, a.dojo_id, a.graduation_id,
-                    g.belt_name, g.style_id, g.is_black_belt,
+                    g.belt_name, g.style_id,
                     s.name AS style_name, s.certificate_background,
                     d.name AS dojo_name, d.city AS dojo_city, d.state AS dojo_state
              FROM athletes a
