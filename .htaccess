@@ -33,7 +33,7 @@
 </IfModule>
 
 # Block access to Core/Helpers/Views folders directly
-RewriteRule ^(app|config|database|brain)/ - [F,L]
+RewriteRule ^(app|config|database|brain|storage)/ - [F,L]
 
 # Prevent directory browsing
 Options -Indexes

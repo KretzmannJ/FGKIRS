@@ -1,4 +1,5 @@
 <?php
+use Helpers\Auth;
 use Helpers\Csrf;
 ?>
 <link href="https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
@@ -73,6 +74,25 @@ use Helpers\Csrf;
                 </div>
             </div>
 
+            <div id="certCharge" class="hidden mx-6 mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-slate-800">
+                <p class="font-semibold text-red-800 mb-1">Custo deste certificado: <span id="certChargeAmount"></span></p>
+                <p>
+                    Ao gerar, será adicionado o custo de <strong id="certChargeAmount2"></strong>
+                    (<span id="certChargeItem"></span>, conforme a Tabela de Custas) ao <strong>Financeiro</strong> do dojo
+                    <strong id="certChargeDojo"></strong>, para pagamento à Federação.
+                </p>
+                <label class="flex items-start gap-2 mt-2 cursor-pointer">
+                    <input type="checkbox" id="certChargeAccept" class="mt-0.5 w-4 h-4 accent-red-700">
+                    <span class="font-semibold">Estou ciente e concordo com o custo.</span>
+                </label>
+                <?php if (Auth::isAdmin()): ?>
+                    <label class="flex items-start gap-2 mt-1 cursor-pointer text-slate-600">
+                        <input type="checkbox" id="certChargeWaive" class="mt-0.5 w-4 h-4 accent-slate-700">
+                        <span>Isentar a cobrança deste certificado (fica registrada como isenta pelo Presidente).</span>
+                    </label>
+                <?php endif; ?>
+            </div>
+
             <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 px-6 pb-5">
                 <button type="button" data-cert-close class="text-center bg-gray-200 hover:bg-gray-300 text-gray-800 font-semibold py-2 px-6 rounded-lg transition">Cancelar</button>
                 <button type="button" id="certSubmit" disabled class="bg-red-700 hover:bg-red-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-2 px-6 rounded-lg transition">Gerar certificado</button>
@@ -87,7 +107,35 @@ use Helpers\Csrf;
     const $ = id => document.getElementById(id);
     const modal = $('certModal'), editor = $('certEditor'), form = $('certForm');
     const dateInput = $('certDate'), labelInput = $('certLabel'), submit = $('certSubmit');
-    let athleteId = null, savedRange = null, reloadAfter = false;
+    let athleteId = null, savedRange = null, reloadAfter = false, charge = null;
+    const chargeBox = $('certCharge'), chargeAccept = $('certChargeAccept'), chargeWaive = $('certChargeWaive');
+
+    const submitLabel = () => charge && !(chargeWaive && chargeWaive.checked)
+        ? `Gerar certificado (${charge.amount_label})`
+        : 'Gerar certificado';
+
+    function syncSubmit() {
+        const needsAccept = charge && !(chargeWaive && chargeWaive.checked);
+        submit.disabled = form.classList.contains('hidden') || (needsAccept && !chargeAccept.checked);
+        submit.textContent = submitLabel();
+    }
+
+    function showCharge(data) {
+        charge = data || null;
+        chargeAccept.checked = false;
+        if (chargeWaive) chargeWaive.checked = false;
+        chargeBox.classList.toggle('hidden', !charge);
+        if (charge) {
+            $('certChargeAmount').textContent = charge.amount_label;
+            $('certChargeAmount2').textContent = charge.amount_label;
+            $('certChargeItem').textContent = charge.item_label;
+            $('certChargeDojo').textContent = charge.dojo_name;
+        }
+        syncSubmit();
+    }
+
+    chargeAccept.addEventListener('change', syncSubmit);
+    if (chargeWaive) chargeWaive.addEventListener('change', syncSubmit);
 
     const showError = msg => { $('certError').textContent = msg || ''; $('certError').classList.toggle('hidden', !msg); };
 
@@ -97,6 +145,7 @@ use Helpers\Csrf;
         showError('');
         form.classList.add('hidden');
         $('certLoading').classList.remove('hidden');
+        showCharge(null);
         submit.disabled = true;
 
         try {
@@ -109,7 +158,7 @@ use Helpers\Csrf;
             dateInput.max = data.date;
             labelInput.value = data.label;
             form.classList.remove('hidden');
-            submit.disabled = false;
+            showCharge(data.charge);
         } catch (e) {
             showError(e.message || 'Não foi possível carregar os dados do atleta.');
         } finally {
@@ -215,6 +264,11 @@ use Helpers\Csrf;
         body.append('body_html', cleanHtml());
         body.append('graduation_label', labelInput.value);
         body.append('graduation_date', dateInput.value);
+        if (charge) {
+            body.append('accept_charge', chargeAccept.checked ? '1' : '0');
+            body.append('expected_amount', String(charge.amount));
+            if (chargeWaive && chargeWaive.checked) body.append('waive_charge', '1');
+        }
 
         try {
             const res = await fetch(`/fgkirs-admin/athletes/certificate-store/${athleteId}`, { method: 'POST', body, headers: { Accept: 'application/json' } });
@@ -229,14 +283,12 @@ use Helpers\Csrf;
 
             close();
             document.dispatchEvent(new CustomEvent('certificate:issued'));
-            submit.disabled = false;
-            submit.textContent = 'Gerar certificado';
+            syncSubmit();
             if (reloadAfter) window.location.reload();
         } catch (e) {
             if (tab) tab.close();
             showError(e.message || 'Não foi possível gerar o certificado.');
-            submit.disabled = false;
-            submit.textContent = 'Gerar certificado';
+            syncSubmit();
         }
     });
 })();

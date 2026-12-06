@@ -656,7 +656,7 @@ function buildProfileHTML(d) {
                 <div class="flex items-center gap-2 shrink-0">
                     <a href="/fgkirs-admin/certificates/${c.id}" target="_blank" rel="noopener" class="text-xs font-semibold text-blue-600 hover:text-blue-700">Abrir</a>
                     <button type="button" data-remove-certificate="${c.id}"
-                        data-confirm="Remover o certificado ${esc(c.graduation_label)} de ${fmtDate(c.graduation_date)}?\n\nEsta ação NÃO tem volta: o certificado e todas as informações dele serão apagados definitivamente."
+                        data-confirm="Remover o certificado ${esc(c.graduation_label)} de ${fmtDate(c.graduation_date)}?\n\nEsta ação é irreversível e não poderá ser desfeita: o certificado e todas as informações dele serão apagados definitivamente. Se o custo dele ainda estiver em aberto no Financeiro, a cobrança será cancelada junto."
                         class="text-xs font-semibold text-red-600 hover:text-red-700">Remover</button>
                 </div>
             </li>`).join('')}

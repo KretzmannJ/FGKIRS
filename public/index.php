@@ -267,6 +267,18 @@ $router->add('POST', '/fgkirs-admin/athletes/certificate-store/{id}', 'Admin\Cer
 $router->add('GET', '/fgkirs-admin/certificates/{id}', 'Admin\CertificateController@show');
 $router->add('POST', '/fgkirs-admin/certificates/delete/{id}', 'Admin\CertificateController@delete');
 
+// Finance: dojo ledger with the federation (sensei: own dojo; admin: every dojo)
+$router->add('GET', '/fgkirs-admin/finance', 'Admin\FinanceController@index');
+$router->add('GET', '/fgkirs-admin/finance/pix', 'Admin\FinanceController@pix');
+$router->add('POST', '/fgkirs-admin/finance/payments', 'Admin\FinanceController@submit');
+$router->add('GET', '/fgkirs-admin/finance/payments/{id}', 'Admin\FinanceController@payment');
+$router->add('GET', '/fgkirs-admin/finance/payments/{id}/receipt', 'Admin\FinanceController@receipt');
+$router->add('POST', '/fgkirs-admin/finance/payments/{id}/confirm', 'Admin\FinanceController@confirm');
+$router->add('POST', '/fgkirs-admin/finance/payments/{id}/reject', 'Admin\FinanceController@reject');
+$router->add('POST', '/fgkirs-admin/finance/charges/{id}/cancel', 'Admin\FinanceController@cancelCharge');
+$router->add('GET', '/fgkirs-admin/finance/settings', 'Admin\FinanceController@settings');
+$router->add('POST', '/fgkirs-admin/finance/settings', 'Admin\FinanceController@saveSettings');
+
 // =====================================================
 // ADMIN - POSTS/NEWS
 // =====================================================

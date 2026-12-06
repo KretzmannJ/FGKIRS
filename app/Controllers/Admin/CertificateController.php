@@ -49,7 +49,12 @@ class CertificateController extends Controller
                 (string) ($_POST['body_html'] ?? ''),
                 (string) ($_POST['graduation_label'] ?? ''),
                 (string) ($_POST['graduation_date'] ?? ''),
-                (int) Auth::id()
+                (int) Auth::id(),
+                [
+                    'accepted'        => ($_POST['accept_charge'] ?? '') === '1',
+                    'expected_amount' => (string) ($_POST['expected_amount'] ?? ''),
+                    'waive'           => Auth::isAdmin() && ($_POST['waive_charge'] ?? '') === '1',
+                ]
             );
         } catch (\DomainException $e) {
             $this->json(['ok' => false, 'message' => $e->getMessage()], 422);
@@ -107,7 +112,15 @@ class CertificateController extends Controller
 
         $this->authorizeDojo((int) $certificate['dojo_id']);
 
-        $this->certificates->delete($id);
+        try {
+            $this->service->delete($id, (int) Auth::id(), Auth::isAdmin());
+        } catch (\DomainException $e) {
+            $this->json(['ok' => false, 'message' => $e->getMessage()], 422);
+        } catch (\PDOException $e) {
+            error_log('CertificateController::delete error: ' . $e->getMessage());
+            $this->json(['ok' => false, 'message' => 'Não foi possível excluir o certificado. Tente novamente.'], 500);
+        }
+
         error_log(sprintf(
             'Certificate %d (athlete %d, %s) deleted by user %d',
             $id,

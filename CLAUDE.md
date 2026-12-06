@@ -139,7 +139,7 @@ Rotas com parâmetro usam `{id}` ou `{slug}`.
 ```
 Público:   /  /a-fgkirs  /quem-somos  /regras-de-arbitragem  /tabela-de-custas  /dojos  /contato  /noticias  /eventos  /galerias
 Auth:      /login  /logout  /recuperar-senha  /redefinir-senha
-Admin:     /fgkirs-admin  /fgkirs-admin/users  /fgkirs-admin/dojos
+Admin:     /fgkirs-admin  /fgkirs-admin/users  /fgkirs-admin/dojos  /fgkirs-admin/finance
            /fgkirs-admin/styles  /fgkirs-admin/graduations  /fgkirs-admin/posts
            /fgkirs-admin/galleries  /fgkirs-admin/federation-profile
            /fgkirs-admin/board  /fgkirs-admin/popup  /fgkirs-admin/fees  /fgkirs-admin/rulesets  /fgkirs-admin/athletes
@@ -214,6 +214,15 @@ A grade de inscrição (`championships/grid.php`) tem "+ Novo atleta" (convidado
 - Página pública `/tabela-de-custas` (submenu "A FGKIRS") lê `fee_schedule_settings` (período, destaque de filiação, condições gerais), `fee_schedule_sections` (título, `show_total`, observações) e `fee_schedule_items` (descrição, `fgkirs_amount`, `cbki_amount`; `NULL` = não cobrado, exibe "—"). Coluna Total = soma calculada em `FeeSchedule::total`, nunca gravada.
 - Edição só do Presidente (`Auth::isAdmin()` no controller + CSRF) em `/fgkirs-admin/fees`: um formulário só, salvo por `FeeSchedule::save` numa transação (o que sumiu do POST é excluído; FK de seção é RESTRICT). Excluir item/seção pede confirmação de ação irreversível e só vale ao salvar.
 - Seed da migration vem do PDF 2026/2027, com `INSERT IGNORE` e ids fixos (rodar de novo não sobrescreve edições). Sem as tabelas, a página pública mostra aviso e o admin bloqueia o salvar.
+
+### Finance — dojo ledger with the federation (migration 015, SQL in `database/manual/15_financeiro.sql`)
+
+- **Tables:** `dojo_charges` (one row per debt: `category`, `charge_code`, polymorphic `source_type/source_id` — unique, so a source is charged once —, description and FGKIRS/CBKI amounts **snapshotted**; status `pending → in_review → paid`, `cancelled` only from pending), `dojo_payments` (one receipt for many charges; `submitted → confirmed | rejected`; `method`, `gateway`, `gateway_reference` (unique) and `gateway_payload` are ready for Asaas/bank webhooks), `dojo_payment_charges` (history: a rejected payment keeps its links, the charges go back to pending), `finance_settings` (Pix key/type, receiver, city, instructions) and `finance_charge_rules` (code → `fee_schedule_items.id`, no FK: an item deleted from the fee schedule just unbinds).
+- **Rules in one place:** `Domain/Finance/` — `ChargeRules` (codes `certificate`, `certificate_copy`, `certificate_black_belt` with fallback to `certificate`; cents-safe `amounts()`/`sum()`), `ChargeStatus`, `PaymentStatus`, `ChargeCategory` (tabs: only enabled categories show until they hold charges) and `PixPayload` (static BR Code with amount + CRC16). `Services/FinanceService` does pricing (`quote`), `recordCharge` (generic entry point: future championship entries/annual fees call it inside their own transaction), `submitPayment` (rows locked `FOR UPDATE`, all must be the dojo's and pending), `confirmPayment`/`rejectPayment`/`cancelCharge` (president).
+- **Certificate hook:** `CertificateService::issue` creates the certificate and the charge in one transaction. The pop-up shows the price (draft JSON `charge`) and requires the "estou ciente" checkbox; the server re-checks `accept_charge` and `expected_amount` (price changed → 422). President can waive (`waive_charge`): the charge is recorded as cancelled "Isento pelo Presidente". Same graduation issued again = `certificate_copy`. Deleting a certificate cancels a pending charge; with a receipt sent/paid only the president can delete.
+- **Screens:** `/fgkirs-admin/finance` — sensei: own dojo (summary cards, Pix key copy, category tabs + "Pagamentos enviados", multi-select → modal with QR/copia e cola for the exact total, receipt + notes). Admin: overview (payments to confirm, balance per dojo and per kind of debt, received per year with FGKIRS/CBKI split) and `?dojo=ID` for one dojo (write-off icon, pay on behalf). `/finance/payments/{id}` (detail, confirm/reject), `/finance/settings` (Pix + charge rules). Sidebar badge = payments awaiting confirmation.
+- **Receipts:** `storage/receipts/` (outside `public/`, denied by `.htaccess` in root and folder, random names, PDF/JPG/PNG/WebP ≤ 5 MB checked by finfo), streamed only by `FinanceController::receipt` after `DojoScope::assertDojo`.
+- Without the SQL, Finance shows a notice and certificates are issued without charge (`FinanceService::available()` probes via raw PDO to avoid `Database::query` auto-migrations).
 
 ### Formulários admin (notícias e galerias)
 
@@ -305,7 +314,8 @@ Antes de propor mudanças arquiteturais ou de frontend, consultar:
 - [ ] Controle de presenças / frequência dos alunos
 - [ ] Portal do aluno (área logada para aluno ver suas informações)
 - [ ] Dashboard de métricas / relatórios (pagamentos em dia, alunos por faixa, etc.)
-- [ ] Módulo de pagamentos (geração de boleto/PIX, controle de inadimplência)
+- [x] Financeiro do dojo: cobrança de certificados, pagamento por Pix com comprovante, conferência do Presidente
+- [ ] Financeiro: cobranças de inscrições em eventos e anuidades, gateway (Asaas/banco) com confirmação automática
 - [ ] Notificações internas / sistema de avisos
 - [ ] API pública (JSON) para consumo mobile
 - [ ] Remover a rota de debug `/debug-sync` e o `ini_set display_errors` do `public/index.php`

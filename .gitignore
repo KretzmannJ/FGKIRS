@@ -27,6 +27,8 @@ desktop.ini
 # Upload directories (keep structure but ignore content)
 public/uploads/*
 !public/uploads/.gitkeep
+storage/receipts/*
+!storage/receipts/.htaccess
 
 # Backup files
 *.bak

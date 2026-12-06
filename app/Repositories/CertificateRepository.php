@@ -44,6 +44,15 @@ class CertificateRepository
         return $row ?: null;
     }
 
+    /** Certificates already issued for this athlete at this graduation (a new one is a second copy). */
+    public function countForGraduation(int $athleteId, int $graduationId): int
+    {
+        return (int) Database::getInstance()->query(
+            "SELECT COUNT(*) FROM athlete_certificates WHERE athlete_id = :a AND graduation_id = :g",
+            ['a' => $athleteId, 'g' => $graduationId]
+        )->fetchColumn();
+    }
+
     public function forAthlete(int $athleteId): array
     {
         return Database::getInstance()->query(
@@ -63,7 +72,7 @@ class CertificateRepository
     {
         $row = Database::getInstance()->query(
             "SELECT a.id, a.full_name, a.gender, a.dojo_id, a.graduation_id,
-                    g.belt_name, g.style_id,
+                    g.belt_name, g.style_id, g.is_black_belt,
                     s.name AS style_name, s.certificate_background,
                     d.name AS dojo_name, d.city AS dojo_city, d.state AS dojo_state
              FROM athletes a

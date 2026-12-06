@@ -2,8 +2,11 @@
 
 namespace Services;
 
+use Core\Database;
 use Domain\Certificate\CertificateText;
+use Domain\Finance\ChargeRules;
 use Helpers\CertificateBackground;
+use Helpers\Format;
 use Helpers\RichText;
 use Repositories\CertificateRepository;
 
@@ -12,14 +15,16 @@ class CertificateService
     /** O servidor não define fuso; "hoje" precisa ser o do usuário, não o do host. */
     private const TIMEZONE = 'America/Sao_Paulo';
 
-    public function __construct(private CertificateRepository $certificates = new CertificateRepository())
-    {
+    public function __construct(
+        private CertificateRepository $certificates = new CertificateRepository(),
+        private FinanceService $finance = new FinanceService()
+    ) {
     }
 
     /**
      * Texto inicial do pop-up, montado com o cadastro atual do atleta.
      *
-     * @return array{label: string, date: string, body_html: string, style_name: string}
+     * @return array{label: string, date: string, body_html: string, style_name: string, charge: array|null}
      * @throws \DomainException quando falta algo no cadastro; a mensagem é exibida ao usuário
      */
     public function draft(int $athleteId): array
@@ -27,8 +32,16 @@ class CertificateService
         $ctx = $this->context($athleteId);
         $label = CertificateText::graduationLabel($ctx['belt_name']);
         $today = $this->today();
+        $quote = $this->quote($ctx);
 
         return [
+            'charge'     => $quote === null ? null : [
+                'amount'       => $quote['total'],
+                'amount_label' => Format::money($quote['total']),
+                'item_label'   => $quote['item_label'],
+                'is_copy'      => $quote['code'] === ChargeRules::CERTIFICATE_COPY,
+                'dojo_name'    => $ctx['dojo_name'],
+            ],
             'label'      => $label,
             'date'       => $today->format('Y-m-d'),
             'style_name' => $ctx['style_name'],
@@ -49,9 +62,13 @@ class CertificateService
      * Valida, sanitiza e grava o certificado emitido. O texto editado é guardado como foi emitido:
      * mudar o cadastro depois não altera certificados antigos.
      *
+     * The charge for the dojo is created in the same transaction. $billing: accepted (the user
+     * confirmed the price), expected_amount (price shown to the user), waive (president only: the
+     * charge is recorded as cancelled, for the audit trail).
+     *
      * @throws \DomainException com mensagem para o usuário
      */
-    public function issue(int $athleteId, string $bodyHtml, string $label, string $date, int $userId): int
+    public function issue(int $athleteId, string $bodyHtml, string $label, string $date, int $userId, array $billing = []): int
     {
         $ctx = $this->context($athleteId);
 
@@ -74,15 +91,90 @@ class CertificateService
             throw new \DomainException('O texto do certificado não pode ficar vazio.');
         }
 
-        return $this->certificates->create([
-            'athlete_id'       => $athleteId,
-            'style_id'         => (int) $ctx['style_id'],
-            'graduation_id'    => (int) $ctx['graduation_id'],
-            'graduation_label' => $label,
-            'graduation_date'  => $date,
-            'body_html'        => $body,
-            'issued_by'        => $userId,
-        ]);
+        $quote = $this->quote($ctx);
+        $waive = !empty($billing['waive']);
+
+        if ($quote !== null && !$waive) {
+            if (empty($billing['accepted'])) {
+                throw new \DomainException('Confirme o custo de ' . Format::money($quote['total']) . ' para gerar o certificado.');
+            }
+            $expected = Format::parseMoney((string) ($billing['expected_amount'] ?? ''));
+            if ($expected !== null && abs($expected - $quote['total']) >= 0.01) {
+                throw new \DomainException('O custo do certificado mudou para ' . Format::money($quote['total']) . '. Feche e abra o pop-up para confirmar o novo valor.');
+            }
+        }
+
+        $pdo = Database::getInstance()->getConnection();
+        $pdo->beginTransaction();
+
+        try {
+            $id = $this->certificates->create([
+                'athlete_id'       => $athleteId,
+                'style_id'         => (int) $ctx['style_id'],
+                'graduation_id'    => (int) $ctx['graduation_id'],
+                'graduation_label' => $label,
+                'graduation_date'  => $date,
+                'body_html'        => $body,
+                'issued_by'        => $userId,
+            ]);
+
+            if ($quote !== null) {
+                $this->finance->recordCharge(
+                    (int) $ctx['dojo_id'],
+                    $quote,
+                    ($quote['code'] === ChargeRules::CERTIFICATE_COPY ? '2ª via – ' : '') . 'Certificado ' . $label . ' – ' . $ctx['full_name'],
+                    FinanceService::SOURCE_CERTIFICATE,
+                    $id,
+                    $athleteId,
+                    $userId,
+                    $waive ? 'Isento pelo Presidente' : null
+                );
+            }
+
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+
+        return $id;
+    }
+
+    /**
+     * Deletes an issued certificate (printed by mistake). An unpaid charge is cancelled with it;
+     * once the dojo sent a receipt only the president can delete.
+     *
+     * @throws \DomainException
+     */
+    public function delete(int $certificateId, int $userId, bool $isAdmin): void
+    {
+        if ($this->finance->certificateDeletionBlocked($certificateId, $isAdmin)) {
+            throw new \DomainException('Este certificado já tem pagamento enviado à Federação e não pode ser excluído pelo dojo. Fale com o Presidente.');
+        }
+
+        $pdo = Database::getInstance()->getConnection();
+        $pdo->beginTransaction();
+
+        try {
+            $this->finance->certificateDeleted($certificateId, $userId);
+            $this->certificates->delete($certificateId);
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    /** Price for this athlete now: second copy of the same graduation, black belt or plain. */
+    private function quote(array $ctx): ?array
+    {
+        if (!$this->finance->available()) {
+            return null;
+        }
+
+        $isCopy = $this->certificates->countForGraduation((int) $ctx['id'], (int) $ctx['graduation_id']) > 0;
+
+        return $this->finance->quote(ChargeRules::certificateCode($isCopy, !empty($ctx['is_black_belt'])));
     }
 
     private function today(): \DateTimeImmutable

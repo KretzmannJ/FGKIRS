@@ -180,6 +180,31 @@ function navActive(string $route, string $path): string
                 </svg>
                 Ranking
             </a>
+
+            <?php
+            // President: payments waiting for confirmation (raw PDO: no auto-migration if the SQL is missing)
+            $financeBadge = 0;
+            if (Auth::isAdmin()) {
+                try {
+                    $financeBadge = (int) \Core\Database::getInstance()->getConnection()
+                        ->query("SELECT COUNT(*) FROM dojo_payments WHERE status IN ('submitted', 'awaiting_gateway')")
+                        ->fetchColumn();
+                } catch (\Throwable $financeError) {
+                    $financeBadge = 0;
+                }
+            }
+            ?>
+            <a href="/fgkirs-admin/finance"
+                class="flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-all <?= navActive('/fgkirs-admin/finance', $path) ?>">
+                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+                </svg>
+                <span class="flex-1">Financeiro</span>
+                <?php if ($financeBadge > 0): ?>
+                    <span class="text-[10px] font-bold bg-blue-500 text-white rounded-full px-1.5 py-0.5" title="Pagamentos aguardando confirmação"><?= $financeBadge ?></span>
+                <?php endif; ?>
+            </a>
         <?php endif; ?>
 
         <?php if (Auth::authorize(['admin', 'sensei', 'aluno-colaborador'])): ?>
