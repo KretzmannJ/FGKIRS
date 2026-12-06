@@ -127,6 +127,7 @@ class FinanceController extends Controller
         header('Content-Length: ' . filesize($path));
         header('Content-Disposition: inline; filename="' . $download . '"');
         header('X-Content-Type-Options: nosniff');
+        header("Content-Security-Policy: sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'");
         header('Cache-Control: private, no-store');
         readfile($path);
         exit;
@@ -147,7 +148,7 @@ class FinanceController extends Controller
         $this->guardAdmin();
         $back = $this->safeBack();
 
-        if (!Csrf::validate($_POST['csrf_token'] ?? null)) {
+        if (!$this->csrfOk()) {
             $this->flashBack('error', 'Sessão expirada. Recarregue a página e tente novamente.', $back);
         }
 
@@ -155,6 +156,9 @@ class FinanceController extends Controller
             $this->service->cancelCharge($id, (int) Auth::id(), (string) ($_POST['reason'] ?? ''));
         } catch (\DomainException $e) {
             $this->flashBack('error', $e->getMessage(), $back);
+        } catch (\Throwable $e) {
+            error_log('FinanceController::cancelCharge error: ' . $e->getMessage());
+            $this->flashBack('error', 'Não foi possível cancelar a cobrança. Tente novamente.', $back);
         }
 
         $this->flashBack('success', 'Cobrança cancelada.', $back);
@@ -183,7 +187,7 @@ class FinanceController extends Controller
         $this->guardAdmin();
         $back = '/fgkirs-admin/finance/settings';
 
-        if (!Csrf::validate($_POST['csrf_token'] ?? null)) {
+        if (!$this->csrfOk()) {
             $this->flashBack('error', 'Sessão expirada. Recarregue a página e tente novamente.', $back);
         }
 
@@ -191,6 +195,9 @@ class FinanceController extends Controller
             $this->service->saveSettings($_POST, (array) ($_POST['rules'] ?? []), (int) Auth::id());
         } catch (\DomainException $e) {
             $this->flashBack('error', $e->getMessage(), $back);
+        } catch (\Throwable $e) {
+            error_log('FinanceController::saveSettings error: ' . $e->getMessage());
+            $this->flashBack('error', 'Não foi possível salvar as configurações. Tente novamente.', $back);
         }
 
         $this->flashBack('success', 'Configurações do Financeiro salvas.', $back);
@@ -266,7 +273,7 @@ class FinanceController extends Controller
         $payment = $this->service->available() ? $this->finance->findPayment($id) : null;
 
         if ($payment === null) {
-            DojoScope::deny('Pagamento não encontrado.');
+            DojoScope::deny();
         }
 
         DojoScope::assertDojo((int) $payment['dojo_id']);
@@ -279,7 +286,7 @@ class FinanceController extends Controller
         $this->guardAdmin();
         $back = '/fgkirs-admin/finance/payments/' . $id;
 
-        if (!Csrf::validate($_POST['csrf_token'] ?? null)) {
+        if (!$this->csrfOk()) {
             $this->flashBack('error', 'Sessão expirada. Recarregue a página e tente novamente.', $back);
         }
 
@@ -287,6 +294,9 @@ class FinanceController extends Controller
             $action();
         } catch (\DomainException $e) {
             $this->flashBack('error', $e->getMessage(), $back);
+        } catch (\Throwable $e) {
+            error_log('FinanceController admin action error: ' . $e->getMessage());
+            $this->flashBack('error', 'Não foi possível concluir a ação. Tente novamente.', $back);
         }
 
         $this->flashBack('success', $success, $back);
@@ -313,9 +323,17 @@ class FinanceController extends Controller
         }
     }
 
+    /** Array/other types in csrf_token would be a TypeError in Csrf::validate(?string). */
+    private function csrfOk(): bool
+    {
+        $token = $_POST['csrf_token'] ?? null;
+
+        return is_string($token) && Csrf::validate($token);
+    }
+
     private function csrfJson(): void
     {
-        if (!Csrf::validate($_POST['csrf_token'] ?? null)) {
+        if (!$this->csrfOk()) {
             $this->jsonFail('Sessão expirada. Recarregue a página e tente novamente.', 419);
         }
     }

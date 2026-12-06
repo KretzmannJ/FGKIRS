@@ -90,6 +90,12 @@ class Database
             $stmt->execute($params);
             return $stmt;
         } catch (PDOException $e) {
+            // DDL commits implicitly in MySQL/MariaDB: never auto-migrate in the middle of a transaction
+            if ($this->connection->inTransaction()) {
+                error_log('Query failed inside transaction: ' . $e->getMessage());
+                throw $e;
+            }
+
             // Auto-migrate if table is missing (1146)
             if ($e->getCode() === '42S02' || str_contains($e->getMessage(), 'Base table or view not found')) {
                 $this->runMigrations();

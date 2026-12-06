@@ -111,7 +111,7 @@ $rows  = [
                             <a href="/fgkirs-admin/certificates/<?= (int) $c['id'] ?>" target="_blank" rel="noopener"
                                 class="text-blue-600 hover:text-blue-700 text-sm font-semibold px-2">Abrir</a>
                             <button type="button" data-action="delete-certificate" data-certificate-id="<?= (int) $c['id'] ?>"
-                                data-confirm="Remover o certificado <?= $e($c['graduation_label']) ?> de <?= $e(date('d/m/Y', strtotime($c['graduation_date']))) ?>?&#10;&#10;Esta ação é irreversível e não poderá ser desfeita: o certificado e todas as informações dele serão apagados definitivamente. Se o custo dele ainda estiver em aberto no Financeiro, a cobrança será cancelada junto."
+                                data-confirm="Remover o certificado <?= $e($c['graduation_label']) ?> de <?= $e(date('d/m/Y', strtotime($c['graduation_date']))) ?>?&#10;&#10;Esta ação é irreversível e não poderá ser desfeita: o certificado e todas as informações dele serão apagados definitivamente. O custo dele no Financeiro continua devido (só o Presidente pode cancelar cobranças)."
                                 class="text-red-600 hover:text-red-700 text-sm font-semibold px-2">Remover</button>
                         </div>
                     </li>

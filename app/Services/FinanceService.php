@@ -104,31 +104,30 @@ class FinanceService
     // ------------------------------------------------------------------ certificate hooks
 
     /**
-     * A certificate with a payment sent or confirmed cannot be deleted by the dojo: the receipt
-     * would point at nothing. The president can (the charge stays, with its description).
+     * Runs inside the certificate delete transaction, with the charge row locked.
+     * The dojo deleting a certificate never writes its debt off (the paper may already be printed):
+     * a pending charge stays pending and only the president can cancel it. Once a receipt was sent
+     * or confirmed, only the president can delete the certificate.
+     *
+     * @throws \DomainException
      */
-    public function certificateDeletionBlocked(int $certificateId, bool $isAdmin): bool
-    {
-        if ($isAdmin || !$this->available()) {
-            return false;
-        }
-
-        $charge = $this->finance->chargeBySource(self::SOURCE_CERTIFICATE, $certificateId);
-
-        return $charge !== null && in_array($charge['status'], [ChargeStatus::IN_REVIEW, ChargeStatus::PAID], true);
-    }
-
-    /** Called inside the certificate delete transaction: an unpaid charge goes away with it. */
-    public function certificateDeleted(int $certificateId, int $userId): void
+    public function beforeCertificateDelete(int $certificateId, int $userId, bool $isAdmin): void
     {
         if (!$this->available()) {
             return;
         }
 
         $charge = $this->finance->chargeBySource(self::SOURCE_CERTIFICATE, $certificateId, true);
+        if ($charge === null) {
+            return;
+        }
 
-        if ($charge !== null && $charge['status'] === ChargeStatus::PENDING) {
-            $this->finance->cancelCharge((int) $charge['id'], $userId, 'Certificado excluído');
+        if (!$isAdmin && in_array($charge['status'], [ChargeStatus::IN_REVIEW, ChargeStatus::PAID], true)) {
+            throw new \DomainException('Este certificado já tem pagamento enviado à Federação e não pode ser excluído pelo dojo. Fale com o Presidente.');
+        }
+
+        if ($isAdmin && $charge['status'] === ChargeStatus::PENDING) {
+            $this->finance->cancelCharge((int) $charge['id'], $userId, 'Certificado excluído pelo Presidente');
         }
     }
 
@@ -199,7 +198,9 @@ class FinanceService
             $this->finance->setChargeStatus($chargeIds, ChargeStatus::IN_REVIEW);
             $pdo->commit();
         } catch (\Throwable $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             PaymentReceipt::delete($file);
             throw $e;
         }
@@ -253,11 +254,13 @@ class FinanceService
             $this->finance->cancelCharge($chargeId, $adminId, $reason);
             $pdo->commit();
         } catch (\Throwable $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             throw $e;
         }
 
-        error_log(sprintf('Charge %d cancelled by user %d: %s', $chargeId, $adminId, $reason));
+        error_log(sprintf('Charge %d cancelled by user %d (reason: %d chars)', $chargeId, $adminId, mb_strlen($reason)));
     }
 
     // ------------------------------------------------------------------ Pix
@@ -385,7 +388,9 @@ class FinanceService
 
             $pdo->commit();
         } catch (\Throwable $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             throw $e;
         }
     }
@@ -419,7 +424,9 @@ class FinanceService
             $this->finance->setChargeStatus($chargeIds, $next);
             $pdo->commit();
         } catch (\Throwable $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             throw $e;
         }
 

@@ -44,6 +44,12 @@ class CertificateRepository
         return $row ?: null;
     }
 
+    /** Row lock on the athlete for the caller's transaction. */
+    public function lockAthlete(int $athleteId): void
+    {
+        Database::getInstance()->query("SELECT id FROM athletes WHERE id = :id FOR UPDATE", ['id' => $athleteId]);
+    }
+
     /** Certificates already issued for this athlete at this graduation (a new one is a second copy). */
     public function countForGraduation(int $athleteId, int $graduationId): int
     {

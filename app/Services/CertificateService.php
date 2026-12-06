@@ -91,23 +91,25 @@ class CertificateService
             throw new \DomainException('O texto do certificado não pode ficar vazio.');
         }
 
-        $quote = $this->quote($ctx);
-        $waive = !empty($billing['waive']);
-
-        if ($quote !== null && !$waive) {
-            if (empty($billing['accepted'])) {
-                throw new \DomainException('Confirme o custo de ' . Format::money($quote['total']) . ' para gerar o certificado.');
-            }
-            $expected = Format::parseMoney((string) ($billing['expected_amount'] ?? ''));
-            if ($expected !== null && abs($expected - $quote['total']) >= 0.01) {
-                throw new \DomainException('O custo do certificado mudou para ' . Format::money($quote['total']) . '. Feche e abra o pop-up para confirmar o novo valor.');
-            }
-        }
-
         $pdo = Database::getInstance()->getConnection();
         $pdo->beginTransaction();
 
         try {
+            // Serializes issuing for this athlete: the "second copy" price depends on what exists
+            $this->certificates->lockAthlete($athleteId);
+            $quote = $this->quote($ctx);
+            $waive = !empty($billing['waive']);
+
+            if ($quote !== null && !$waive) {
+                if (empty($billing['accepted'])) {
+                    throw new \DomainException('Confirme o custo de ' . Format::money($quote['total']) . ' para gerar o certificado.');
+                }
+                $expected = Format::parseMoney((string) ($billing['expected_amount'] ?? ''));
+                if ($expected !== null && abs($expected - $quote['total']) >= 0.01) {
+                    throw new \DomainException('O custo do certificado mudou para ' . Format::money($quote['total']) . '. Feche e abra o pop-up para confirmar o novo valor.');
+                }
+            }
+
             $id = $this->certificates->create([
                 'athlete_id'       => $athleteId,
                 'style_id'         => (int) $ctx['style_id'],
@@ -133,7 +135,9 @@ class CertificateService
 
             $pdo->commit();
         } catch (\Throwable $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             throw $e;
         }
 
@@ -141,26 +145,24 @@ class CertificateService
     }
 
     /**
-     * Deletes an issued certificate (printed by mistake). An unpaid charge is cancelled with it;
-     * once the dojo sent a receipt only the president can delete.
+     * Deletes an issued certificate (printed by mistake). The dojo's debt for it stays (only the
+     * president cancels charges); once a receipt was sent only the president can delete.
      *
      * @throws \DomainException
      */
     public function delete(int $certificateId, int $userId, bool $isAdmin): void
     {
-        if ($this->finance->certificateDeletionBlocked($certificateId, $isAdmin)) {
-            throw new \DomainException('Este certificado já tem pagamento enviado à Federação e não pode ser excluído pelo dojo. Fale com o Presidente.');
-        }
-
         $pdo = Database::getInstance()->getConnection();
         $pdo->beginTransaction();
 
         try {
-            $this->finance->certificateDeleted($certificateId, $userId);
+            $this->finance->beforeCertificateDelete($certificateId, $userId, $isAdmin);
             $this->certificates->delete($certificateId);
             $pdo->commit();
         } catch (\Throwable $e) {
-            $pdo->rollBack();
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             throw $e;
         }
     }

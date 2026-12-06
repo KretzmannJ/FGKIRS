@@ -4,9 +4,10 @@
  * Single entry point for all requests
  */
 
-// Temporary: show errors for debugging - REMOVE AFTER FIX
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
+// Production: errors go to the log, never to the page (stack traces leak SQL and server paths)
+ini_set('display_errors', '0');
+ini_set('display_startup_errors', '0');
+ini_set('log_errors', '1');
 error_reporting(E_ALL);
 
 // Start session
