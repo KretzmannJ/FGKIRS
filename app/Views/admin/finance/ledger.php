@@ -254,7 +254,7 @@ $pendingCount = count(array_filter($charges, fn ($c) => $c['status'] === ChargeS
         </div>
     </div>
 
-    <script src="/assets/js/vendor/qrcode-generator-1.4.4.js"></script>
+    <script src="/assets/js/lib/qrcode-generator-1.4.4.js"></script>
     <script>
     (() => {
         const csrf = <?= json_encode(Csrf::token()) ?>;
