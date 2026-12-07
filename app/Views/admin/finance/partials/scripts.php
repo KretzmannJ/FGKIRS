@@ -51,5 +51,21 @@
         }
         form.querySelector('[name="reason"]').value = reason.trim();
     });
+    // Admin manual settlement: asks how it was paid, then confirms.
+    document.addEventListener('submit', e => {
+        const form = e.target.closest('[data-settle-charge]');
+        if (!form) return;
+
+        const notes = prompt(`Como "${form.dataset.settleCharge}" foi pago? (ex.: dinheiro, depósito em 05/12)`);
+        if (notes === null || notes.trim() === '') {
+            e.preventDefault();
+            return;
+        }
+        if (!confirm(`Dar baixa em "${form.dataset.settleCharge}" sem comprovante? Ela será marcada como paga e a observação fica registrada.`)) {
+            e.preventDefault();
+            return;
+        }
+        form.querySelector('[name="notes"]').value = notes.trim();
+    });
 })();
 </script>

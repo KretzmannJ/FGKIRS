@@ -264,6 +264,62 @@ class FinanceService
         error_log(sprintf('Charge %d cancelled by user %d (reason: %d chars)', $chargeId, $adminId, mb_strlen($reason)));
     }
 
+    /**
+     * President's manual settlement of an unpaid charge (cash, deposit without receipt...).
+     * Recorded as a confirmed payment with method "manual" so the accounting stays complete.
+     *
+     * @throws \DomainException
+     */
+    public function settleManually(int $chargeId, int $adminId, string $notes): int
+    {
+        $this->assertAvailable();
+
+        $notes = trim($notes);
+        if ($notes === '') {
+            throw new \DomainException('Informe como foi pago (ex.: dinheiro, depósito, data).');
+        }
+        if (mb_strlen($notes) > 500) {
+            throw new \DomainException('A observação pode ter no máximo 500 caracteres.');
+        }
+
+        $pdo = Database::getInstance()->getConnection();
+        $pdo->beginTransaction();
+
+        try {
+            $charge = $this->finance->lockCharges([$chargeId])[0] ?? null;
+            if ($charge === null) {
+                throw new \DomainException('Cobrança não encontrada.');
+            }
+            if ($charge['status'] !== ChargeStatus::PENDING) {
+                throw new \DomainException('Só cobranças em aberto podem receber baixa manual. Esta está ' . mb_strtolower(ChargeStatus::label($charge['status'])) . '.');
+            }
+
+            $paymentId = $this->finance->insertPayment([
+                'dojo_id'               => (int) $charge['dojo_id'],
+                'amount'                => (string) $charge['amount'],
+                'method'                => 'manual',
+                'status'                => PaymentStatus::CONFIRMED,
+                'receipt_file'          => null,
+                'receipt_original_name' => null,
+                'notes'                 => null,
+                'submitted_by'          => $adminId,
+            ]);
+            $this->finance->reviewPayment($paymentId, PaymentStatus::CONFIRMED, $adminId, $notes);
+            $this->finance->linkCharge($paymentId, $chargeId, (string) $charge['amount']);
+            $this->finance->setChargeStatus([$chargeId], ChargeStatus::PAID);
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        error_log(sprintf('Charge %d settled manually by user %d (payment %d)', $chargeId, $adminId, $paymentId));
+
+        return $paymentId;
+    }
+
     // ------------------------------------------------------------------ annual fees
 
     /**

@@ -392,6 +392,24 @@ class FinanceRepository
         )->fetchAll(PDO::FETCH_ASSOC);
     }
 
+    /**
+     * Paid charges with a CBKI share in a period (by payment date), per dojo and category.
+     * Basis for the repass to the confederation.
+     */
+    public function cbkiShare(string $from, string $to): array
+    {
+        return Database::getInstance()->query(
+            "SELECT d.id AS dojo_id, d.name AS dojo_name, c.category, COUNT(*) AS n,
+                    SUM(c.fgkirs_amount) AS fgkirs, SUM(c.cbki_amount) AS cbki, SUM(c.amount) AS total
+             FROM dojo_charges c
+             JOIN dojos d ON d.id = c.dojo_id
+             WHERE c.status = 'paid' AND c.cbki_amount > 0 AND c.paid_at >= :from AND c.paid_at < :to
+             GROUP BY d.id, d.name, c.category
+             ORDER BY d.name, c.category",
+            ['from' => $from, 'to' => $to]
+        )->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     /** Active athletes of the dojos (guests belong to other clubs and do not pay the dojo's annual fee). */
     public function annualCandidates(): array
     {

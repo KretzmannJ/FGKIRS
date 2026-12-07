@@ -157,6 +157,17 @@ $pendingCount = count(array_filter($charges, fn ($c) => $c['status'] === ChargeS
                                 </a>
                             <?php endif; ?>
                             <?php if ($isAdmin && $pending): ?>
+                                <form method="POST" action="/fgkirs-admin/finance/charges/<?= (int) $c['id'] ?>/settle" data-settle-charge="<?= $e($c['description']) ?>">
+                                    <?= Csrf::field() ?>
+                                    <input type="hidden" name="notes" value="">
+                                    <input type="hidden" name="back" value="<?= $e($currentUrl) ?>">
+                                    <button type="submit" title="Dar baixa manual (pago sem comprovante)" aria-label="Dar baixa manual"
+                                        class="w-9 h-9 inline-flex items-center justify-center rounded-lg text-green-600 hover:bg-green-50">
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                    </button>
+                                </form>
+                            <?php endif; ?>
+                            <?php if ($isAdmin && $pending): ?>
                                 <form method="POST" action="/fgkirs-admin/finance/charges/<?= (int) $c['id'] ?>/cancel" data-cancel-charge="<?= $e($c['description']) ?>">
                                     <?= Csrf::field() ?>
                                     <input type="hidden" name="reason" value="">

@@ -32,6 +32,7 @@ foreach ($paidByCategory as $row) {
         <p class="text-sm text-slate-500 mt-1">O que cada dojo deve à Federação, pagamentos a conferir e a contabilidade do ano.</p>
     </div>
     <div class="flex items-center gap-2">
+    <a href="/fgkirs-admin/finance/cbki?year=<?= $year ?>" class="bg-white shadow-sm text-slate-700 hover:text-red-700 text-sm font-semibold px-4 py-2.5 rounded-lg transition">Repasse CBKI</a>
     <a href="/fgkirs-admin/finance/annual" class="bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold px-4 py-2.5 rounded-lg transition">Lançar anuidades</a>
     <a href="/fgkirs-admin/finance/settings" title="Configurações do Financeiro (Pix e valores)" aria-label="Configurações do Financeiro"
         class="w-10 h-10 inline-flex items-center justify-center rounded-lg bg-white shadow-sm text-slate-600 hover:text-red-700">

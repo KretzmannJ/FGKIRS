@@ -46,7 +46,7 @@ $backUrl    = $isAdmin ? '/fgkirs-admin/finance?dojo=' . (int) $payment['dojo_id
             </div>
             <div>
                 <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Forma</p>
-                <p class="text-slate-800"><?= $payment['method'] === 'pix_manual' ? 'Pix com comprovante' : $e($payment['method']) ?></p>
+                <p class="text-slate-800"><?= $payment['method'] === 'pix_manual' ? 'Pix com comprovante' : ($payment['method'] === 'manual' ? 'Baixa manual do Presidente' : $e($payment['method'])) ?></p>
             </div>
             <?php if ($payment['notes']): ?>
                 <div class="sm:col-span-2">

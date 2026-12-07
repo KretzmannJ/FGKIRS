@@ -165,6 +165,63 @@ class FinanceController extends Controller
         $this->flashBack('success', 'Cobrança cancelada.', $back);
     }
 
+    public function settleCharge(int $id): void
+    {
+        $this->guardAdmin();
+        $back = $this->safeBack();
+
+        if (!$this->csrfOk()) {
+            $this->flashBack('error', 'Sessão expirada. Recarregue a página e tente novamente.', $back);
+        }
+
+        try {
+            $this->service->settleManually($id, (int) Auth::id(), (string) ($_POST['notes'] ?? ''));
+        } catch (\DomainException $e) {
+            $this->flashBack('error', $e->getMessage(), $back);
+        } catch (\Throwable $e) {
+            error_log('FinanceController::settleCharge error: ' . $e->getMessage());
+            $this->flashBack('error', 'Não foi possível dar baixa. Tente novamente.', $back);
+        }
+
+        $this->flashBack('success', 'Baixa registrada: a cobrança foi marcada como paga.', $back);
+    }
+
+    /** President: what belongs to the CBKI in the payments received in a period (?year=, optional ?csv=1). */
+    public function cbki(): void
+    {
+        $this->guardAdmin();
+
+        if (!$this->service->available()) {
+            $this->view('admin/finance/unavailable', ['pageTitle' => 'Financeiro']);
+            return;
+        }
+
+        $year = (int) ($_GET['year'] ?? date('Y'));
+        if ($year < 2020 || $year > (int) date('Y') + 1) {
+            $year = (int) date('Y');
+        }
+
+        $rows = $this->finance->cbkiShare($year . '-01-01', ($year + 1) . '-01-01');
+
+        if (!empty($_GET['csv'])) {
+            header('Content-Type: text/csv; charset=utf-8');
+            header('Content-Disposition: attachment; filename="repasse-cbki-' . $year . '.csv"');
+            header('X-Content-Type-Options: nosniff');
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['Dojo', 'Tipo', 'Itens', 'FGKIRS', 'CBKI', 'Total'], ';');
+            foreach ($rows as $r) {
+                // Neutralize spreadsheet formula injection.
+                $dojo = preg_match('/^[=+\-@\t\r]/', (string) $r['dojo_name']) ? "'" . $r['dojo_name'] : $r['dojo_name'];
+                fputcsv($out, [$dojo, ChargeCategory::label($r['category']), $r['n'], number_format((float) $r['fgkirs'], 2, ',', ''), number_format((float) $r['cbki'], 2, ',', ''), number_format((float) $r['total'], 2, ',', '')], ';');
+            }
+            fclose($out);
+            exit;
+        }
+
+        $this->view('admin/finance/cbki', ['year' => $year, 'rows' => $rows, 'pageTitle' => 'Repasse CBKI ' . $year]);
+    }
+
     /** President: preview of who would be charged the annual fee of a year. */
     public function annual(): void
     {
