@@ -319,6 +319,24 @@ class FinanceRepository
         );
     }
 
+    /** Appends a line to the review notes the dojo sees (column holds 500 chars). */
+    public function appendPaymentNote(int $id, string $line): void
+    {
+        Database::getInstance()->query(
+            "UPDATE dojo_payments SET review_notes = LEFT(CONCAT_WS('\n', review_notes, :line), 500) WHERE id = :id",
+            ['id' => $id, 'line' => $line]
+        );
+    }
+
+    /** Closes a payment whose items were all decided one by one (keeps the accumulated notes). */
+    public function closePayment(int $id, string $status, int $userId): void
+    {
+        Database::getInstance()->query(
+            "UPDATE dojo_payments SET status = :status, reviewed_by = :user, reviewed_at = NOW() WHERE id = :id",
+            ['id' => $id, 'status' => $status, 'user' => $userId]
+        );
+    }
+
     /** @param string[] $statuses empty = all */
     public function payments(?int $dojoId, array $statuses = [], int $limit = 200): array
     {

@@ -229,6 +229,71 @@ class FinanceService
     }
 
     /**
+     * President's decision on ONE item of a payment (e.g. one athlete's annual fee), leaving the
+     * others untouched. Confirm → charge paid; reject → charge back to pending (reason is appended
+     * to the payment notes, which the dojo sees). When no item is left in review the payment closes:
+     * confirmed if at least one item was paid, rejected otherwise.
+     *
+     * @throws \DomainException
+     */
+    public function reviewCharge(int $paymentId, int $chargeId, string $outcome, int $adminId, string $reason = ''): void
+    {
+        $this->assertAvailable();
+
+        $reason = trim($reason);
+        if ($outcome === PaymentStatus::REJECTED && $reason === '') {
+            throw new \DomainException('Informe o motivo da recusa: o dojo verá essa mensagem.');
+        }
+
+        $pdo = Database::getInstance()->getConnection();
+        $pdo->beginTransaction();
+
+        try {
+            $payment = $this->finance->findPayment($paymentId, true);
+            if ($payment === null) {
+                throw new \DomainException('Pagamento não encontrado.');
+            }
+            if (!PaymentStatus::isReviewable($payment['status'])) {
+                throw new \DomainException('Este pagamento já foi ' . mb_strtolower(PaymentStatus::label($payment['status'])) . '.');
+            }
+            if (!in_array($chargeId, $this->finance->chargeIdsOfPayment($paymentId), true)) {
+                throw new \DomainException('Este item não pertence ao pagamento.');
+            }
+
+            $charge = $this->finance->lockCharges([$chargeId])[0] ?? null;
+            if ($charge === null || $charge['status'] !== ChargeStatus::IN_REVIEW) {
+                throw new \DomainException('Este item já foi decidido. Recarregue a página.');
+            }
+
+            $next = PaymentStatus::chargeStatusAfter($outcome);
+            ChargeStatus::assertMove($charge['status'], $next);
+            $this->finance->setChargeStatus([$chargeId], $next);
+
+            if ($outcome === PaymentStatus::REJECTED) {
+                $this->finance->appendPaymentNote($paymentId, $charge['description'] . ': ' . $reason);
+            }
+
+            $statuses = array_column($this->finance->lockCharges($this->finance->chargeIdsOfPayment($paymentId)), 'status');
+            if (!in_array(ChargeStatus::IN_REVIEW, $statuses, true)) {
+                $this->finance->closePayment(
+                    $paymentId,
+                    in_array(ChargeStatus::PAID, $statuses, true) ? PaymentStatus::CONFIRMED : PaymentStatus::REJECTED,
+                    $adminId
+                );
+            }
+
+            $pdo->commit();
+        } catch (\Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            throw $e;
+        }
+
+        error_log(sprintf('Payment %d charge %d %s by user %d', $paymentId, $chargeId, $outcome, $adminId));
+    }
+
+    /**
      * President's write-off of an unpaid charge (charged by mistake, negotiated...).
      *
      * @throws \DomainException
@@ -618,15 +683,20 @@ class FinanceService
                 throw new \DomainException('Este pagamento já foi ' . mb_strtolower(PaymentStatus::label($payment['status'])) . '.');
             }
 
-            $chargeIds = $this->finance->chargeIdsOfPayment($paymentId);
+            // Items already decided one by one stay as they are; only those still in review follow the outcome.
             $next      = PaymentStatus::chargeStatusAfter($outcome);
-
-            foreach ($this->finance->lockCharges($chargeIds) as $charge) {
-                ChargeStatus::assertMove($charge['status'], $next);
+            $chargeIds = [];
+            foreach ($this->finance->lockCharges($this->finance->chargeIdsOfPayment($paymentId)) as $charge) {
+                if ($charge['status'] === ChargeStatus::IN_REVIEW) {
+                    ChargeStatus::assertMove($charge['status'], $next);
+                    $chargeIds[] = (int) $charge['id'];
+                }
             }
 
             $this->finance->reviewPayment($paymentId, $outcome, $adminId, $notes !== '' ? mb_substr($notes, 0, 500) : null);
-            $this->finance->setChargeStatus($chargeIds, $next);
+            if ($chargeIds !== []) {
+                $this->finance->setChargeStatus($chargeIds, $next);
+            }
             $pdo->commit();
         } catch (\Throwable $e) {
             if ($pdo->inTransaction()) {

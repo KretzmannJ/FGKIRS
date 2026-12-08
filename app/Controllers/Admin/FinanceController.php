@@ -144,6 +144,16 @@ class FinanceController extends Controller
         $this->adminAction($id, fn () => $this->service->rejectPayment($id, (int) Auth::id(), (string) ($_POST['review_notes'] ?? '')), 'Pagamento recusado. Os itens voltaram a ficar em aberto para o dojo.');
     }
 
+    public function confirmCharge(int $id, int $chargeId): void
+    {
+        $this->adminAction($id, fn () => $this->service->reviewCharge($id, $chargeId, PaymentStatus::CONFIRMED, (int) Auth::id()), 'Item confirmado e marcado como pago.');
+    }
+
+    public function rejectCharge(int $id, int $chargeId): void
+    {
+        $this->adminAction($id, fn () => $this->service->reviewCharge($id, $chargeId, PaymentStatus::REJECTED, (int) Auth::id(), (string) ($_POST['review_notes'] ?? '')), 'Item recusado. Voltou a ficar em aberto para o dojo.');
+    }
+
     public function cancelCharge(int $id): void
     {
         $this->guardAdmin();

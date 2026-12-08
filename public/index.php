@@ -204,6 +204,8 @@ $router->add('GET', '/fgkirs-admin/finance/payments/{id}', 'Admin\FinanceControl
 $router->add('GET', '/fgkirs-admin/finance/payments/{id}/receipt', 'Admin\FinanceController@receipt');
 $router->add('POST', '/fgkirs-admin/finance/payments/{id}/confirm', 'Admin\FinanceController@confirm');
 $router->add('POST', '/fgkirs-admin/finance/payments/{id}/reject', 'Admin\FinanceController@reject');
+$router->add('POST', '/fgkirs-admin/finance/payments/{id}/charges/{chargeId}/confirm', 'Admin\FinanceController@confirmCharge');
+$router->add('POST', '/fgkirs-admin/finance/payments/{id}/charges/{chargeId}/reject', 'Admin\FinanceController@rejectCharge');
 $router->add('POST', '/fgkirs-admin/finance/charges/{id}/cancel', 'Admin\FinanceController@cancelCharge');
 $router->add('POST', '/fgkirs-admin/finance/charges/{id}/settle', 'Admin\FinanceController@settleCharge');
 $router->add('GET', '/fgkirs-admin/finance/cbki', 'Admin\FinanceController@cbki');

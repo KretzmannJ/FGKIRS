@@ -80,6 +80,25 @@ $backUrl    = $isAdmin ? '/fgkirs-admin/finance?dojo=' . (int) $payment['dojo_id
                             <p class="font-bold text-slate-900"><?= Format::money((float) $c['paid_amount']) ?></p>
                             <span class="inline-block text-xs font-semibold px-2 py-0.5 rounded-full <?= ChargeStatus::badge($c['status']) ?>"><?= $e(ChargeStatus::label($c['status'])) ?></span>
                         </div>
+                        <?php if ($isAdmin && $reviewable && $c['status'] === ChargeStatus::IN_REVIEW): ?>
+                            <?php $itemUrl = '/fgkirs-admin/finance/payments/' . (int) $payment['id'] . '/charges/' . (int) $c['id']; ?>
+                            <form method="POST" action="<?= $itemUrl ?>/confirm" class="shrink-0"
+                                onsubmit="return confirm('Confirmar o recebimento de <?= $e(Format::money((float) $c['paid_amount'])) ?> referente a &quot;<?= $e(addslashes($c['description'])) ?>&quot;? Só este item será marcado como pago.');">
+                                <?= Csrf::field() ?>
+                                <button type="submit" title="Confirmar este item" aria-label="Confirmar este item"
+                                    class="w-9 h-9 inline-flex items-center justify-center rounded-lg text-green-600 hover:bg-green-50">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                </button>
+                            </form>
+                            <form method="POST" action="<?= $itemUrl ?>/reject" class="shrink-0" data-reject-item="<?= $e($c['description']) ?>">
+                                <?= Csrf::field() ?>
+                                <input type="hidden" name="review_notes" value="">
+                                <button type="submit" title="Recusar este item" aria-label="Recusar este item"
+                                    class="w-9 h-9 inline-flex items-center justify-center rounded-lg text-red-600 hover:bg-red-50">
+                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                                </button>
+                            </form>
+                        <?php endif; ?>
                         <?php if ($c['certificate_id']): ?>
                             <a href="/fgkirs-admin/certificates/<?= (int) $c['certificate_id'] ?>" target="_blank" rel="noopener"
                                 title="Abrir certificado" aria-label="Abrir certificado"
@@ -115,10 +134,10 @@ $backUrl    = $isAdmin ? '/fgkirs-admin/finance?dojo=' . (int) $payment['dojo_id
         <?php if ($isAdmin && $reviewable): ?>
             <div class="bg-white rounded-xl shadow-sm p-5 space-y-4">
                 <h2 class="font-semibold text-slate-900">Conferência do Presidente</h2>
-                <p class="text-sm text-slate-600">Confira o valor e o comprovante no extrato antes de confirmar.</p>
+                <p class="text-sm text-slate-600">Confira o valor e o comprovante no extrato antes de confirmar. Para dar baixa em um item só (ex.: uma anuidade), use os ícones ao lado de cada item; os botões abaixo valem para todos os itens ainda em análise.</p>
 
                 <form method="POST" action="/fgkirs-admin/finance/payments/<?= (int) $payment['id'] ?>/confirm"
-                    onsubmit="return confirm('Confirmar o recebimento de <?= $e(Format::money((float) $payment['amount'])) ?>? Os <?= count($charges) ?> itens serão marcados como pagos.');">
+                    onsubmit="return confirm('Confirmar o recebimento de <?= $e(Format::money((float) $payment['amount'])) ?>? Os itens ainda em análise serão marcados como pagos.');">
                     <?= Csrf::field() ?>
                     <label for="confirmNotes" class="block text-sm font-medium text-slate-700 mb-1">Observação (opcional)</label>
                     <input type="text" id="confirmNotes" name="review_notes" maxlength="500"
@@ -142,5 +161,16 @@ $backUrl    = $isAdmin ? '/fgkirs-admin/finance?dojo=' . (int) $payment['dojo_id
         <?php endif; ?>
     </div>
 </div>
+
+<script>
+// Item-level rejection: asks the reason the dojo will see.
+document.addEventListener('submit', e => {
+    const form = e.target.closest('[data-reject-item]');
+    if (!form) return;
+    const reason = prompt('Motivo da recusa de "' + form.dataset.rejectItem + '" (o dojo verá esta mensagem):');
+    if (reason === null || reason.trim() === '') { e.preventDefault(); return; }
+    form.querySelector('[name="review_notes"]').value = reason.trim();
+});
+</script>
 
 <?php require_once __DIR__ . '/../layout/footer.php'; ?>
