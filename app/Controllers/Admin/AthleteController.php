@@ -46,6 +46,7 @@ class AthleteController extends Controller
     public function create(): void
     {
         $this->guard();
+        $this->denyCreation();
 
         $this->view('admin/athletes/form', [
             'athlete'     => $_SESSION['athlete_old'] ?? null,
@@ -60,6 +61,7 @@ class AthleteController extends Controller
     public function store(): void
     {
         $this->guard();
+        $this->denyCreation();
         $this->guardCsrf('/fgkirs-admin/athletes/create');
 
         $dojoId = $this->dojoIdFromRequest('/fgkirs-admin/athletes/create');
@@ -126,8 +128,11 @@ class AthleteController extends Controller
     public function fragmentForm(?int $id = null): void
     {
         $this->guard();
+        if ($id === null) {
+            $this->denyCreation();
+        }
 
-        $athlete = $id === null ? null : $this->findScopedFragment($id);
+        $athlete = $this->findScopedFragment($id);
 
         // Cadastro vindo da busca da grade: já traz o nome digitado e, se for o caso, a marca de convidado
         if ($id === null && (($_GET['name'] ?? '') !== '' || ($_GET['guest'] ?? '') === '1')) {
@@ -185,6 +190,21 @@ class AthleteController extends Controller
         $query = array_filter($query, fn ($v) => is_scalar($v) && $v !== '');
 
         return '/fgkirs-admin/athletes' . ($query ? '?' . http_build_query($query) : '');
+    }
+
+    /** Athletes are no longer created here: students are registered under Users and synced to athletes. */
+    private function denyCreation(): void
+    {
+        if ($this->wantsJson()) {
+            http_response_code(403);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['ok' => false, 'errors' => ['Cadastre o aluno em Usuários.']]);
+            exit;
+        }
+
+        $_SESSION['error'] = 'Atletas não são cadastrados aqui. Cadastre o aluno em Usuários.';
+        header('Location: /fgkirs-admin/athletes');
+        exit;
     }
 
     private function guard(): void

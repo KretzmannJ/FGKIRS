@@ -38,13 +38,9 @@ $th = 'px-5 py-3 text-%s text-xs font-medium uppercase tracking-wider';
     <div>
         <h1 class="text-2xl sm:text-3xl font-bold text-slate-900">Atletas</h1>
         <p class="text-sm text-slate-500 mt-1">
-            Cadastro permanente do dojo. Cadastre uma vez e reaproveite em todos os eventos.
+            Atletas do dojo, reaproveitados em todos os eventos. Novos alunos se cadastram em Usuários.
         </p>
     </div>
-    <button type="button" data-athlete-new
-        class="bg-red-700 hover:bg-red-800 text-white font-semibold py-2 px-6 rounded-lg transition shrink-0">
-        + Novo Atleta
-    </button>
 </div>
 
 <?php require __DIR__ . '/../championships/partials/flash.php'; ?>
