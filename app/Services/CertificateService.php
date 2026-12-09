@@ -77,9 +77,7 @@ class CertificateService
         if (!$parsed || $parsed->format('Y-m-d') !== $date) {
             throw new \DomainException('Informe uma data de graduação válida.');
         }
-        if ($parsed > $this->today()) {
-            throw new \DomainException('A data da graduação não pode ser futura.');
-        }
+        // Future dates are allowed on purpose: the exam date is known ahead and certificates are printed in advance
 
         $label = trim(strip_tags($label));
         if ($label === '' || mb_strlen($label) > 60) {

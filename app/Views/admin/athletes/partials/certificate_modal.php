@@ -155,7 +155,6 @@ use Helpers\Csrf;
 
             editor.innerHTML = data.body_html;
             dateInput.value = data.date;
-            dateInput.max = data.date;
             labelInput.value = data.label;
             form.classList.remove('hidden');
             showCharge(data.charge);

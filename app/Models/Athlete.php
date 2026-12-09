@@ -346,6 +346,9 @@ class Athlete
             return;
         }
 
+        // The student's display name lives in users; keep it aligned with the athlete edit
+        $db->query("UPDATE users SET name = :name WHERE id = :id", ['name' => $a['full_name'], 'id' => $a['user_id']]);
+
         $db->query(
             "UPDATE athlete_profiles
              SET birth_date = :birth_date, gender = :gender, is_para_karate = :para,

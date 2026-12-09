@@ -28,24 +28,14 @@ $dojoParam      = (Auth::isAdmin() && !empty($dojoId)) ? '?dojo_id=' . (int) $do
             <input type="checkbox" id="grid-only-checked" class="rounded border-slate-300 text-red-700">
             Só marcados
         </label>
-        <button type="button" data-new-athlete
-            class="inline-flex items-center justify-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold px-4 py-2 rounded-lg text-sm transition">
-            + Atleta do dojo
-        </button>
-        <button type="button" data-new-athlete data-guest="1" id="btn-new-guest"
-            class="hidden items-center justify-center gap-2 bg-amber-600 hover:bg-amber-700 text-white font-semibold px-4 py-2 rounded-lg text-sm transition">
-            + Atleta convidado
-        </button>
     </div>
     <p class="text-xs text-slate-500 -mt-2 mb-4">
-        Comece a digitar o nome para achar o atleta na lista do dojo. Não está na lista? Cadastre aqui mesmo: <strong>atleta do dojo</strong> (aluno novo)
-        ou <strong>atleta convidado</strong> (de outro dojo ou clube, inscrito só para esta competição). O lápis ao lado do nome edita os dados sem sair da grade.
+        Comece a digitar o nome para achar o atleta do dojo. O lápis ao lado do nome edita os dados dele sem sair da grade. Atleta novo se cadastra em Usuários, no dojo.
     </p>
 
     <div id="grid-loading" class="bg-white rounded-xl border border-slate-200 p-10 text-center text-slate-500">Carregando atletas…</div>
     <div id="grid-empty" class="hidden bg-white rounded-xl border border-slate-200 p-10 text-center text-slate-500">
-        Nenhum atleta ativo neste dojo. Clique em
-        <button type="button" data-new-athlete class="text-red-700 font-semibold underline">Atleta do dojo</button> para cadastrar o primeiro.
+        Nenhum atleta ativo neste dojo. Cadastre os alunos em Usuários para que apareçam aqui.
     </div>
 
     <div id="grid" class="hidden bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mb-28">
@@ -134,21 +124,15 @@ $dojoParam      = (Auth::isAdmin() && !empty($dojoId)) ? '?dojo_id=' . (int) $do
                 });
 
                 $('grid-rows').innerHTML = rows.length ? rows.map(rowHtml).join('') : noMatchHtml($('grid-search').value.trim());
-                $('btn-new-guest').classList.toggle('hidden', !data.guests);
-                $('btn-new-guest').classList.toggle('inline-flex', !!data.guests);
                 updateSummary();
             }
 
-            // Busca sem resultado: oferece cadastrar com o nome que acabou de ser digitado
+            // Busca sem resultado: atleta novo não se cadastra aqui, só em Usuários
             function noMatchHtml(typed) {
                 if (!typed) return '<div class="p-8 text-center text-sm text-slate-500">Nenhum atleta marcado.</div>';
 
                 return `<div class="p-8 text-center">
-                    <p class="text-sm text-slate-600 mb-4">Nenhum atleta do dojo com “<strong>${esc(typed)}</strong>”.</p>
-                    <div class="flex flex-wrap justify-center gap-2">
-                        <button type="button" data-new-athlete data-name="${esc(typed)}" class="bg-emerald-700 hover:bg-emerald-800 text-white font-semibold px-4 py-2 rounded-lg text-sm transition">Cadastrar como atleta do dojo</button>
-                        ${data.guests ? `<button type="button" data-new-athlete data-guest="1" data-name="${esc(typed)}" class="bg-amber-600 hover:bg-amber-700 text-white font-semibold px-4 py-2 rounded-lg text-sm transition">Cadastrar como convidado</button>` : ''}
-                    </div>
+                    <p class="text-sm text-slate-600 mb-4">Nenhum atleta do dojo com “<strong>${esc(typed)}</strong>”. Cadastre o aluno em Usuários para ele aparecer aqui.</p>
                 </div>`;
             }
 
@@ -398,13 +382,6 @@ $dojoParam      = (Auth::isAdmin() && !empty($dojoId)) ? '?dojo_id=' . (int) $do
             }
 
             document.addEventListener('click', ev => {
-                const created = ev.target.closest('[data-new-athlete]');
-                if (created) {
-                    // Sem data-name no botão, usa o que estiver digitado na busca
-                    const typed = created.dataset.name ?? $('grid-search').value.trim();
-                    return athleteForm(null, { name: typed, guest: created.dataset.guest === '1' });
-                }
-
                 const edit = ev.target.closest('[data-edit-athlete]');
                 if (edit) athleteForm(Number(edit.dataset.editAthlete));
             });
