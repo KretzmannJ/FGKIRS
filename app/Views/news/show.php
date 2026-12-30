@@ -5,7 +5,7 @@ $allImgs = array_values(array_filter(array_map(
     $images
 )));
 
-$img     = !empty($post['featured_image']) ? '/uploads/posts/' . $post['featured_image'] : ($allImgs[0] ?? null);
+$img     = !empty($post['featured_image']) ? '/uploads/posts/' . $post['featured_image'] : ($allImgs[0] ?? \Helpers\PostImage::DEFAULT_URL);
 $date    = date('d/m/Y', strtotime($post['published_at'] ?? $post['created_at']));
 $excerpt = mb_substr(strip_tags($post['content']), 0, 160, 'UTF-8');
 
@@ -55,8 +55,7 @@ $shareTitle = urlencode($post['title']);
             </div>
         <?php elseif ($img && count($allImgs) <= 1): ?>
             <!-- Imagem destaque (só quando há 1 imagem ou nenhuma adicional) -->
-            <div class="aspect-video w-full rounded-2xl overflow-hidden mb-10 shadow-xl cursor-zoom-in"
-                 onclick="openLightbox(0)">
+            <div class="aspect-video w-full rounded-2xl overflow-hidden mb-10 shadow-xl<?= $allImgs ? ' cursor-zoom-in" onclick="openLightbox(0)' : '' ?>">
                 <img src="<?= htmlspecialchars($img) ?>"
                      alt="<?= htmlspecialchars($post['title']) ?>"
                      class="w-full h-full object-cover">

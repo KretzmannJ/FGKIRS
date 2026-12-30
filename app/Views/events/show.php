@@ -14,7 +14,10 @@ foreach ($images as $pi) {
 if (empty($allImgs) && !empty($post['featured_image'])) {
     $allImgs[] = '/uploads/posts/' . $post['featured_image'];
 }
-$heroImg = $allImgs[0] ?? null;
+if (empty($allImgs)) {
+    $allImgs[] = \Helpers\PostImage::DEFAULT_URL;
+}
+$heroImg = $allImgs[0];
 
 $pageTitle = htmlspecialchars($post['title']) . ' – FGKIRS';
 $pageDesc = $excerpt;

@@ -18,9 +18,11 @@ function dojoWaUrl(string $raw, string $dojoName): string {
                 <span class="h-7 w-1 rounded-full bg-rs-red"></span>
                 <h1 class="text-4xl font-bold text-slate-900">Dojos Oficiais</h1>
             </div>
-            <p class="text-slate-500 mb-10 ml-4">Dojos filiados à FGKIRS em todo o Rio Grande do Sul</p>
+            <p class="text-slate-500 mb-10 ml-4">Dojos filiados à FGKIRS no Rio Grande do Sul e em Santa Catarina</p>
 
             <?php if (!empty($dojos)): ?>
+
+                <div id="dojoMapSlot"></div>
 
                 <div class="max-w-md mx-auto mb-10 relative">
                     <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"
@@ -219,6 +221,7 @@ foreach ($dojos as $d) {
         'name'      => $d['name'],
         'logo'      => $d['logo'] ? '/uploads/dojos/' . $d['logo'] : null,
         'city'      => $city,
+        'position'  => \Helpers\DojoLocator::locate($d['city'] ?? '', $d['state'] ?? ''),
         'students'  => (int)$d['student_count'],
         'senseis'   => array_map(fn($s) => [
             'name'       => $s['name'],
@@ -343,5 +346,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal()
     });
 })();
 </script>
+
+<?php if (!empty($dojos)) require __DIR__ . '/partials/dojos_map.php'; ?>
 
 <?php require_once __DIR__ . '/partials/public_footer.php'; ?>

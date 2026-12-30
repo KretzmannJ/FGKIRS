@@ -41,7 +41,7 @@
                 }
 
                 data.data.forEach(evt => {
-                    const img = evt.featured_image ? `/uploads/posts/${evt.featured_image}` : null;
+                    const img = evt.featured_image ? `/uploads/posts/${evt.featured_image}` : '<?= \Helpers\PostImage::DEFAULT_URL ?>';
                     const dateObj = new Date(evt.event_date);
                     const evtDay = String(dateObj.getUTCDate()).padStart(2, '0');
                     const evtMonth = dateObj.toLocaleString('pt-BR', { month: 'short', timeZone: 'UTC' }).toUpperCase().replace('.', '');

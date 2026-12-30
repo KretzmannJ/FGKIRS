@@ -227,6 +227,11 @@ A grade de inscrição (`championships/grid.php`) tem "+ Novo atleta" (convidado
 - `Database::query` no longer auto-migrates inside a transaction (DDL would commit it halfway). `public/index.php` no longer displays errors (log only).
 - Without the SQL, Finance shows a notice and certificates are issued without charge (`FinanceService::available()` probes via raw PDO to avoid `Database::query` auto-migrations).
 
+### Dojo map and default cover
+
+- `/dojos` shows a Leaflet map (self-hosted in `public/assets/js/lib/leaflet/`, no tiles) with IBGE outlines of RS and SC (`public/assets/geo/`). Pins are placed by the dojo's city (not street address) through `Helpers\DojoLocator` and `app/Data/municipalities_south.json`; a UF typed in the city name wins over `state`. Unmatched cities appear only in the grid.
+- News/events without a cover use `Helpers\PostImage::DEFAULT_URL`.
+
 ### Formulários admin (notícias e galerias)
 
 - Flash `success`/`error` é renderizado no layout (`admin/layout/header.php` → `flash.php`), então toda tela admin mostra a mensagem. Antes, notícias e galerias nunca exibiam o erro de validação e o formulário parecia "não salvar".

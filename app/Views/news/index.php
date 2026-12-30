@@ -41,7 +41,7 @@
                 }
 
                 data.data.forEach(post => {
-                    const img = post.featured_image ? `/uploads/posts/${post.featured_image}` : null;
+                    const img = post.featured_image ? `/uploads/posts/${post.featured_image}` : '<?= \Helpers\PostImage::DEFAULT_URL ?>';
                     const dateObj = new Date(post.published_at || post.created_at);
                     const dateStr = dateObj.toLocaleDateString('pt-BR');
                     const tempDiv = document.createElement('div');

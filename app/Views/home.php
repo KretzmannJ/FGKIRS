@@ -11,9 +11,7 @@ require_once __DIR__ . '/partials/public_header.php';
     <?php if (!empty($news)): ?>
         <?php foreach ($news as $i => $post): ?>
             <div class="hero-slide<?= $i === 0 ? ' is-active' : '' ?>" data-idx="<?= $i ?>">
-                <div class="ken-bg<?= $i === 0 ? ' playing' : '' ?>" style="background-image: <?= !empty($post['featured_image'])
-                            ? "url('/uploads/posts/" . htmlspecialchars($post['featured_image']) . "')"
-                            : 'linear-gradient(135deg,#0f172a 0%,#7f1d1d 100%)' ?>;"></div>
+                <div class="ken-bg<?= $i === 0 ? ' playing' : '' ?>" style="background-image: url('<?= htmlspecialchars(\Helpers\PostImage::url($post['featured_image'] ?? null)) ?>');"></div>
                 <div class="absolute inset-0" style="background: linear-gradient(to top, rgba(0,0,0,.90) 0%, rgba(0,0,0,.55) 38%, rgba(0,0,0,.18) 100%),
                                         linear-gradient(to right, rgba(0,0,0,.72) 0%, transparent 58%);"></div>
             </div>
@@ -189,9 +187,7 @@ if ($lp && !empty($lp['video_url'])) {
                 <?php if (!empty($news)): ?>
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <?php foreach ($news as $post):
-                            $img = !empty($post['featured_image'])
-                                ? '/uploads/posts/' . htmlspecialchars($post['featured_image'])
-                                : null;
+                            $img = htmlspecialchars(\Helpers\PostImage::url($post['featured_image'] ?? null));
                             $date = date('d/m/Y', strtotime($post['published_at'] ?? $post['created_at']));
                             $excerpt = mb_substr(strip_tags($post['content']), 0, 100);
                             ?>
