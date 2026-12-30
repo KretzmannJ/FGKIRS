@@ -32,7 +32,9 @@ class Event
                 "SELECT id, slug, title, event_date, event_location, featured_image, content, created_at
                  FROM posts
                  WHERE type = 'event'
-                 ORDER BY event_date DESC
+                 ORDER BY (event_date >= CURDATE()) DESC,
+                          CASE WHEN event_date >= CURDATE() THEN event_date END ASC,
+                          event_date DESC
                  LIMIT $limit OFFSET $offset"
             )->fetchAll(PDO::FETCH_ASSOC);
         } catch (\Exception $e) {
