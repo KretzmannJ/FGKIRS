@@ -24,6 +24,19 @@ class DojoLocator
         return self::$cities[$state][self::normalize($city)] ?? null;
     }
 
+    /** Google Maps route link (no API key). Null when the dojo has no usable street address. */
+    public static function directionsUrl(?string $address, ?string $city, ?string $state): ?string
+    {
+        $address = trim((string) $address);
+        if ($address === '' || preg_match('/^x+$/i', $address)) {
+            return null;
+        }
+
+        $destination = implode(', ', array_filter([$address, trim((string) $city), trim((string) $state)]));
+
+        return 'https://www.google.com/maps/dir/?api=1&destination=' . rawurlencode($destination);
+    }
+
     private static function normalize(string $name): string
     {
         $name = strtr(mb_strtolower($name, 'UTF-8'), [

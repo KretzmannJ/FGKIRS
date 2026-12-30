@@ -1,17 +1,29 @@
 <?php
-/** Interactive RS/SC map. Expects $dojoData and the page's openModal(id). */
+/**
+ * Interactive dojo map. Expects $dojos (Dojo::getAllActive) and optionally $openFn,
+ * the page function that opens a dojo card, and $mapClass for the wrapper.
+ */
+$openFn   ??= 'openModal';
+$mapClass ??= 'rounded-3xl overflow-hidden shadow-xl mb-10';
 $mapDojos = [];
-foreach ($dojoData as $id => $d) {
-    if ($d['position']) {
-        $mapDojos[] = ['id' => $id, 'name' => $d['name'], 'city' => $d['city'], 'logo' => $d['logo'], 'position' => $d['position']];
+foreach ($dojos as $d) {
+    $position = \Helpers\DojoLocator::locate($d['city'] ?? '', $d['state'] ?? '');
+    if ($position) {
+        $mapDojos[] = [
+            'id'       => (int) $d['id'],
+            'name'     => $d['name'],
+            'city'     => trim(($d['city'] ?? '') . (!empty($d['state']) ? ' – ' . $d['state'] : '')),
+            'logo'     => !empty($d['logo']) ? '/uploads/dojos/' . $d['logo'] : null,
+            'position' => $position,
+        ];
     }
 }
 ?>
 <link rel="stylesheet" href="/assets/js/lib/leaflet/leaflet.css">
 <link rel="stylesheet" href="/assets/js/lib/leaflet/MarkerCluster.css">
 <style>
-    #dojoMap { isolation: isolate; height: clamp(420px, 70vh, 640px); background: radial-gradient(circle at 45% 55%, #1e293b 0%, #0b1120 75%); }
-    .dojo-pin { width: 46px; height: 46px; border-radius: 50%; background: #fff; border: 3px solid #facc15; box-shadow: 0 6px 16px rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; overflow: hidden; transition: transform .15s; font-weight: 900; color: #0f172a; }
+    #dojoMap { isolation: isolate; height: clamp(420px, 70vh, 640px); background: #e2e8f0; }
+    .dojo-pin { width: 46px; height: 46px; border-radius: 50%; background: #fff; border: 3px solid #0f172a; box-shadow: 0 6px 16px rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; overflow: hidden; transition: transform .15s; font-weight: 900; color: #0f172a; }
     .dojo-pin img { width: 100%; height: 100%; object-fit: contain; }
     .leaflet-marker-icon:hover .dojo-pin, .leaflet-marker-icon:focus .dojo-pin { transform: scale(1.18); }
     .dojo-cluster { background: #dc2626; border-color: #fff; color: #fff; font-size: 16px; }
@@ -20,43 +32,49 @@ foreach ($dojoData as $id => $d) {
     .dojo-tip-row img { max-width: none; flex-shrink: 0; width: 44px; height: 44px; object-fit: contain; }
     .dojo-tip-row b { display: block; color: #0f172a; font-size: 13px; }
     .dojo-tip-row span { color: #64748b; font-size: 11px; }
-    .map-label { background: none; border: 0; box-shadow: none; color: #64748b; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-    .map-label::before { display: none; }
-    #dojoMap .leaflet-control-attribution { background: transparent; color: #475569; }
-    #dojoMap .leaflet-control-attribution a { color: #64748b; }
 </style>
 
-<div id="dojoMap" class="rounded-3xl overflow-hidden shadow-xl mb-10" role="region" aria-label="Mapa dos dojos filiados"></div>
+<div class="relative <?= $mapClass ?>">
+    <div id="dojoMap" role="region" aria-label="Mapa dos dojos filiados"></div>
+    <div class="absolute top-4 right-4 z-10 flex flex-col items-end gap-2">
+        <button type="button" id="dojoNearMe"
+                class="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold py-2.5 px-4 rounded-lg shadow-lg transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="3" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M12 2v3m0 14v3M2 12h3m14 0h3"/>
+            </svg>
+            Usar minha localização
+        </button>
+        <p id="dojoNearMsg" class="hidden bg-white text-slate-700 text-xs rounded-lg shadow px-3 py-2 max-w-xs" role="status"></p>
+    </div>
+</div>
 
 <script src="/assets/js/lib/leaflet/leaflet.js"></script>
 <script src="/assets/js/lib/leaflet/leaflet.markercluster.js"></script>
 <script>
 (function () {
-    document.getElementById('dojoMapSlot').appendChild(document.getElementById('dojoMap'));
     const dojos = <?= json_encode($mapDojos, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;
     const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const fallback = '/assets/images/default-post.jpg';
 
     const map = L.map('dojoMap', { scrollWheelZoom: false, zoomSnap: 0.25, minZoom: 5, maxZoom: 13 });
-    map.attributionControl.setPrefix(false).addAttribution('Malha: IBGE');
+    map.attributionControl.setPrefix(false);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        referrerPolicy: 'strict-origin-when-cross-origin',
+        attribution: '© colaboradores do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Malha: IBGE',
+    }).addTo(map);
     const bounds = L.latLngBounds([[-33.75, -57.65], [-26.0, -48.35]]);
     map.fitBounds(bounds, { padding: [10, 10] });
     map.setMaxBounds(bounds.pad(0.35));
 
+    // Outlines only: the OpenStreetMap tiles stay visible underneath
     const styles = {
-        rs: { color: '#facc15', weight: 2, fillColor: '#334155', fillOpacity: .75 },
-        sc: { color: '#94a3b8', weight: 1.5, fillColor: '#1e293b', fillOpacity: .75 },
+        rs: { color: '#dc2626', weight: 2.5, fill: false },
+        sc: { color: '#475569', weight: 1.5, dashArray: '6 6', fill: false },
     };
     // SC first so the RS border is always drawn on top
     Promise.all(['sc', 'rs'].map(uf => fetch(`/assets/geo/${uf}.json`).then(r => r.json()).then(geo => [uf, geo])))
         .then(layers => layers.forEach(([uf, geo]) => L.geoJSON(geo, { style: styles[uf], interactive: false }).addTo(map)));
-
-    // City names sit under the pins
-    map.createPane('cityLabels').style.zIndex = 450;
-    [['Porto Alegre', -30.03, -51.23], ['Santa Maria', -29.69, -53.81], ['Pelotas', -31.77, -52.34],
-     ['Passo Fundo', -28.26, -52.41], ['Florianópolis', -27.59, -48.55], ['Chapecó', -27.10, -52.62]]
-        .forEach(([name, lat, lng]) => L.tooltip({ permanent: true, direction: 'center', className: 'map-label', pane: 'cityLabels' })
-            .setLatLng([lat, lng]).setContent(name).addTo(map));
 
     const tip = d => `<div class="dojo-tip-row"><img src="${esc(d.logo || fallback)}" alt="">
         <div><b>${esc(d.name.trim())}</b><span>${esc(d.city)}</span></div></div>`;
@@ -73,7 +91,7 @@ foreach ($dojoData as $id => $d) {
         const marker = L.marker(d.position, {
             title: '', alt: d.name, keyboard: true,
             icon: L.divIcon({ className: '', iconSize: [46, 46], html: `<div class="dojo-pin"><img src="${esc(d.logo || fallback)}" alt="${esc(d.name)}"></div>` }),
-        }).bindTooltip(tip(d), tipOptions).on('click keypress', () => openModal(d.id));
+        }).bindTooltip(tip(d), tipOptions).on('click keypress', () => <?= $openFn ?>(d.id));
         marker.search = `${d.name} ${d.city}`.toLowerCase();
         return marker;
     });
@@ -82,6 +100,28 @@ foreach ($dojoData as $id => $d) {
         e.layer.getAllChildMarkers().slice(0, 6).map(m => m.getTooltip().getContent()).join(''), tipOptions).openTooltip());
     cluster.on('clustermouseout clusterclick', e => e.layer.unbindTooltip());
     map.addLayer(cluster);
+
+    const nearButton = document.getElementById('dojoNearMe');
+    const nearMessage = document.getElementById('dojoNearMsg');
+    let userMarker = null;
+    const say = text => { nearMessage.textContent = text; nearMessage.classList.remove('hidden'); };
+
+    // The position stays in the browser: it is only used to frame the map
+    nearButton.addEventListener('click', () => {
+        if (!navigator.geolocation) return say('Seu navegador não permite obter a localização.');
+        say('Localizando…');
+        navigator.geolocation.getCurrentPosition(({ coords }) => {
+            const here = L.latLng(coords.latitude, coords.longitude);
+            const nearest = dojos.map(d => ({ d, km: here.distanceTo(d.position) / 1000 })).sort((a, b) => a.km - b.km).slice(0, 3);
+            if (!nearest.length) return say('Nenhum dojo disponível no mapa.');
+            userMarker?.remove();
+            userMarker = L.circleMarker(here, { radius: 9, color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 })
+                .bindTooltip('Você está aqui').addTo(map);
+            map.setMaxBounds(null);
+            map.fitBounds(L.latLngBounds([here, ...nearest.map(n => n.d.position)]), { padding: [70, 70], maxZoom: 11 });
+            say(`Mais próximo: ${nearest[0].d.name.trim()} (cerca de ${Math.max(1, Math.round(nearest[0].km))} km em linha reta).`);
+        }, () => say('Não foi possível obter sua localização. Verifique a permissão do navegador.'), { timeout: 10000 });
+    });
 
     document.getElementById('dojoSearch')?.addEventListener('input', function () {
         const term = this.value.toLowerCase().trim();

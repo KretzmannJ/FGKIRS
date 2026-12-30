@@ -22,7 +22,7 @@ function dojoWaUrl(string $raw, string $dojoName): string {
 
             <?php if (!empty($dojos)): ?>
 
-                <div id="dojoMapSlot"></div>
+                <?php require __DIR__ . '/partials/dojos_map.php'; ?>
 
                 <div class="max-w-md mx-auto mb-10 relative">
                     <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none"
@@ -221,7 +221,6 @@ foreach ($dojos as $d) {
         'name'      => $d['name'],
         'logo'      => $d['logo'] ? '/uploads/dojos/' . $d['logo'] : null,
         'city'      => $city,
-        'position'  => \Helpers\DojoLocator::locate($d['city'] ?? '', $d['state'] ?? ''),
         'students'  => (int)$d['student_count'],
         'senseis'   => array_map(fn($s) => [
             'name'       => $s['name'],
@@ -230,6 +229,7 @@ foreach ($dojos as $d) {
         'styles'    => $d['styles'],
         'wa'        => $hasWa ? 'https://wa.me/' . $n . '?text=' . rawurlencode($msg) : null,
         'ig'        => !empty($d['instagram']) ? 'https://instagram.com/' . rawurlencode($d['instagram']) : null,
+        'route'     => \Helpers\DojoLocator::directionsUrl($d['address'] ?? '', $d['city'] ?? '', $d['state'] ?? ''),
         'fb'        => !empty($d['facebook'])  ? 'https://facebook.com/' . rawurlencode($d['facebook'])  : null,
     ];
 }
@@ -286,6 +286,7 @@ function openModal(id) {
 
     // Contatos
     const contacts = [];
+    if (d.route) contacts.push(`<a href="${d.route}" target="_blank" rel="noopener" title="Como chegar" aria-label="Como chegar" class="flex items-center justify-center w-10 h-9 rounded-xl bg-slate-900 text-white hover:opacity-90 transition"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 11l18-8-8 18-2-8-8-2z"/></svg></a>`);
     if (d.wa) contacts.push(`
         <a href="${d.wa}" target="_blank" rel="noopener"
            class="flex items-center gap-2 px-4 py-2 rounded-xl text-white text-sm font-semibold hover:opacity-90 transition"
@@ -346,7 +347,5 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal()
     });
 })();
 </script>
-
-<?php if (!empty($dojos)) require __DIR__ . '/partials/dojos_map.php'; ?>
 
 <?php require_once __DIR__ . '/partials/public_footer.php'; ?>

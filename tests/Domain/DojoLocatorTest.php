@@ -19,6 +19,16 @@ class DojoLocatorTest extends TestCase
         $this->assertSame(DojoLocator::locate("Sant'Ana do Livramento", 'RS'), DojoLocator::locate('Santana do Livramento', 'RS'));
     }
 
+    public function testDirectionsNeedAStreetAddress(): void
+    {
+        $this->assertNull(DojoLocator::directionsUrl('', 'Alegrete', 'RS'));
+        $this->assertNull(DojoLocator::directionsUrl('xxxxxx', 'Santa Rosa', 'RS'));
+        $this->assertStringEndsWith(
+            'destination=Barros%20cassal%2C%20Alegrete%2C%20RS',
+            DojoLocator::directionsUrl(' Barros cassal ', 'Alegrete', 'RS')
+        );
+    }
+
     public function testStateSuffixInCityNameWins(): void
     {
         $this->assertSame(
