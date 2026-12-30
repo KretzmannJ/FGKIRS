@@ -27,7 +27,8 @@ foreach ($dojos as $d) {
     .dojo-pin img { width: 100%; height: 100%; object-fit: contain; }
     .leaflet-marker-icon:hover .dojo-pin, .leaflet-marker-icon:focus .dojo-pin { transform: scale(1.18); }
     .dojo-cluster { background: #dc2626; border-color: #fff; color: #fff; font-size: 16px; }
-    .dojo-tip { border: 0; border-radius: 14px; padding: 10px 12px; box-shadow: 0 12px 30px rgba(0,0,0,.35); }
+    /* Lives in <body>: Leaflet tooltips would be clipped by the map container */
+    .dojo-tip { position: fixed; z-index: 40; pointer-events: none; background: #fff; border-radius: 14px; padding: 10px 12px; box-shadow: 0 12px 30px rgba(0,0,0,.35); max-width: calc(100vw - 16px); }
     .dojo-tip-row { display: flex; align-items: center; gap: 10px; padding: 3px 0; }
     .dojo-tip-row img { max-width: none; flex-shrink: 0; width: 44px; height: 44px; object-fit: contain; }
     .dojo-tip-row b { display: block; color: #0f172a; font-size: 13px; }
@@ -78,7 +79,29 @@ foreach ($dojos as $d) {
 
     const tip = d => `<div class="dojo-tip-row"><img src="${esc(d.logo || fallback)}" alt="">
         <div><b>${esc(d.name.trim())}</b><span>${esc(d.city)}</span></div></div>`;
-    const tipOptions = { direction: 'top', offset: [0, -24], className: 'dojo-tip', opacity: 1 };
+
+    const tipBox = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'dojo-tip', hidden: true }));
+    const hideTip = () => { tipBox.hidden = true; };
+    const showTip = (layer, list) => {
+        const icon = layer._icon?.getBoundingClientRect();
+        if (!icon) return;
+        tipBox.innerHTML = list.map(tip).join('');
+        tipBox.hidden = false;
+        const { offsetWidth: width, offsetHeight: height } = tipBox;
+        const above = icon.top - height - 8;
+        const below = icon.bottom + 8;
+        const centered = icon.left + icon.width / 2 - width / 2;
+        // Above the pin, else below it, else beside it: always inside the viewport
+        const beside = above < 8 && below + height > innerHeight - 8;
+        const top = beside ? Math.max(8, innerHeight - height - 8) : (above >= 8 ? above : below);
+        const left = beside
+            ? (icon.right + 8 + width <= innerWidth ? icon.right + 8 : icon.left - width - 8)
+            : centered;
+        tipBox.style.top = `${top}px`;
+        tipBox.style.left = `${Math.max(8, Math.min(left, innerWidth - width - 8))}px`;
+    };
+    addEventListener('scroll', hideTip, { passive: true });
+    map.on('movestart zoomstart', hideTip);
 
     const cluster = L.markerClusterGroup({
         maxClusterRadius: 48,
@@ -91,14 +114,20 @@ foreach ($dojos as $d) {
         const marker = L.marker(d.position, {
             title: '', alt: d.name, keyboard: true,
             icon: L.divIcon({ className: '', iconSize: [46, 46], html: `<div class="dojo-pin"><img src="${esc(d.logo || fallback)}" alt="${esc(d.name)}"></div>` }),
-        }).bindTooltip(tip(d), tipOptions).on('click keypress', () => <?= $openFn ?>(d.id));
+        }).on('mouseover', () => showTip(marker, [d]))
+            .on('mouseout', hideTip)
+            .on('click keypress', () => { hideTip(); <?= $openFn ?>(d.id); });
+        marker.on('add', () => {
+            marker._icon.addEventListener('focus', () => showTip(marker, [d]));
+            marker._icon.addEventListener('blur', hideTip);
+        });
+        marker.dojo = d;
         marker.search = `${d.name} ${d.city}`.toLowerCase();
         return marker;
     });
     cluster.addLayers(markers);
-    cluster.on('clustermouseover', e => e.layer.bindTooltip(
-        e.layer.getAllChildMarkers().slice(0, 6).map(m => m.getTooltip().getContent()).join(''), tipOptions).openTooltip());
-    cluster.on('clustermouseout clusterclick', e => e.layer.unbindTooltip());
+    cluster.on('clustermouseover', e => showTip(e.layer, e.layer.getAllChildMarkers().slice(0, 6).map(c => c.dojo)));
+    cluster.on('clustermouseout clusterclick', hideTip);
     map.addLayer(cluster);
 
     const nearButton = document.getElementById('dojoNearMe');
